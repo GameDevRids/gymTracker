@@ -45,10 +45,10 @@ const AUTH_PANELS = {
 /** Shows one of the sign-in screen's panels: "login", "forgot", "reset", "terms" or "deletion". */
 export function showAuthForm(name, { message = "", kind = "error", title, description } = {}) {
     const titles = {
-        login: ["Sign in to GymPulse", "Use your owner account to manage your gym."],
+        login: ["Sign in to Gymffeine", "Use your owner account to manage your gym."],
         forgot: ["Reset your password", "Enter your account's email. We'll send a link to choose a new password."],
         reset: ["Choose a new password", `Use at least ${PASSWORD_MIN_LENGTH} characters. Every device will be signed out.`],
-        terms: ["Before you start", "GymPulse is in beta. Please agree to how it works and how it handles data."],
+        terms: ["Before you start", "Gymffeine is in beta. Please agree to how it works and how it handles data."],
         deletion: ["Gym scheduled for deletion", ""]
     };
     $("#auth-screen").hidden = false;
@@ -227,7 +227,7 @@ export async function downloadGymWorkbook() {
     toast("Preparing the Excel file…");
     try {
         const { blob, filename } = await apiClient.get("/api/export/workbook", { responseType: "blob", timeoutMs: 60000 });
-        downloadFile(filename || "gympulse-data.xlsx", blob, blob.type);
+        downloadFile(filename || "gymffeine-data.xlsx", blob, blob.type);
     } catch (error) {
         toast(error.message || "The Excel file could not be downloaded. Please try again.", "error");
     } finally {
@@ -263,7 +263,7 @@ export async function checkAccountBeforeApp(session, onReady) {
     try {
         accountStatus = (await apiClient.get("/api/account/status"))?.data || null;
     } catch (error) {
-        console.error("GymPulse could not load the account status.", error);
+        console.error("Gymffeine could not load the account status.", error);
         accountStatus = null;
     }
     if (accountStatus?.terms && !accountStatus.terms.accepted_at) {
@@ -373,7 +373,7 @@ export function reportProblemUrl({ view = "", version = "" } = {}) {
     if (!number) return "";
     const device = /Android/.test(navigator.userAgent) ? "Android" : /iPhone|iPad/.test(navigator.userAgent) ? "iPhone/iPad" : "Computer";
     const text = [
-        "GymPulse problem report",
+        "Gymffeine problem report",
         `Gym: ${state.gym.name || ""}`,
         `App version: ${version}`,
         `Screen: ${view}`,

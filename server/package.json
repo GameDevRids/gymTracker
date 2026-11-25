@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "GymPulse WhatsApp Cloud API and webhook backend",
+  "description": "Gymffeine WhatsApp Cloud API and webhook backend",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

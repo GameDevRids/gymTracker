@@ -308,7 +308,7 @@ export async function createWelcomeCard(member, { membership = member?.currentMe
     let panelTop = panelBottom - panelHeight;
 
     let y = 64;
-    const gymName = fitTextBlock(context, values.gym_name || "GymPulse", { weight: 700, family: fonts.heading, max: 52, min: 30, width, maxLines: 2, maxHeight: 130 });
+    const gymName = fitTextBlock(context, values.gym_name || "Gymffeine", { weight: 700, family: fonts.heading, max: 52, min: 30, width, maxLines: 2, maxHeight: 130 });
     context.fillStyle = CARD_COLORS.marigold;
     setFont(context, 700, gymName.size, fonts.heading);
     gymName.lines.forEach((line) => { y += gymName.lineHeight; context.fillText(line, pad, y); });

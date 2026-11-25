@@ -120,7 +120,7 @@ function showAuthScreen(onboarding = false, message = "") {
     document.querySelector("#connecting-panel").hidden = true;
     document.querySelector("#auth-description").hidden = false;
     document.querySelector("#create-gym-form").hidden = !onboarding;
-    document.querySelector("#auth-title").textContent = onboarding ? "Create your gym" : "Sign in to GymPulse";
+    document.querySelector("#auth-title").textContent = onboarding ? "Create your gym" : "Sign in to Gymffeine";
     document.querySelector("#auth-description").textContent = onboarding
         ? "Your account is ready. Set up a gym workspace to continue."
         : "Use your owner account to manage your gym.";
@@ -133,7 +133,7 @@ function saveAuthNotice(message) {
     try {
         sessionStorage.setItem("gympulse.auth.notice", message);
     } catch (error) {
-        console.error("GymPulse could not save the sign-in notice.", error);
+        console.error("Gymffeine could not save the sign-in notice.", error);
     }
 }
 
@@ -143,7 +143,7 @@ function takeAuthNotice() {
         sessionStorage.removeItem("gympulse.auth.notice");
         return message;
     } catch (error) {
-        console.error("GymPulse could not read the sign-in notice.", error);
+        console.error("Gymffeine could not read the sign-in notice.", error);
         return "";
     }
 }
@@ -608,7 +608,7 @@ async function loadMemberPaymentsFromApi(memberId, { silent = false } = {}) {
         state.apiMemberPayments[memberId] = payments.map(mapPayment);
         if (currentView === "profile" && profileId === memberId) render();
     } catch (error) {
-        if (silent) console.error(`GymPulse could not load payments for member ${memberId}.`, error);
+        if (silent) console.error(`Gymffeine could not load payments for member ${memberId}.`, error);
         else toast(error.message || "Could not load member payment history.", "error");
     }
 }
@@ -955,7 +955,7 @@ async function openPaymentForm(memberId = "", membershipId = "") {
             <div class="field" id="payment-utr-field"><label for="form-upiReference">UPI reference (UTR)</label><input id="form-upiReference" name="upiReference" type="text" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="12 digits, optional"><span class="helper-text">From the payer's UPI app. Stops the same payment being recorded twice.</span></div>
             ${setField("date", t("paidOn"), localISODate(), "date", true)}
             <div class="field full"><label for="form-notes">${t("note")}</label><textarea id="form-notes" name="notes" placeholder="Optional payment note"></textarea></div>
-            <p class="note-box field full payment-verify-note" role="note"><strong>Check before you mark it paid.</strong> GymPulse can't see your bank or UPI app. Make sure the money has arrived before you tap Mark as paid.</p>
+            <p class="note-box field full payment-verify-note" role="note"><strong>Check before you mark it paid.</strong> Gymffeine can't see your bank or UPI app. Make sure the money has arrived before you tap Mark as paid.</p>
             <div class="note-box payment-duplicate field full" id="payment-duplicate" role="alert" hidden><p id="payment-duplicate-text"></p><div class="payment-duplicate-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button button-primary" type="button" data-action="payment-record-again">Record again</button></div></div>
         </form>`,
         footer: `<button class="button button-secondary" data-action="close-modal" type="button">${t("cancel")}</button><button class="button button-primary" type="submit" form="payment-form" id="payment-submit" disabled>Mark as paid</button>`
@@ -1972,7 +1972,7 @@ async function signOut() {
     try {
         await apiClient.post("/api/auth/logout", {});
     } catch (error) {
-        console.error("GymPulse could not revoke the current session.", error);
+        console.error("Gymffeine could not revoke the current session.", error);
         saveAuthNotice("You are signed out on this device, but the server could not revoke the session. Contact your administrator.");
     } finally {
         clearAuthSession();
@@ -2182,7 +2182,7 @@ async function registerServiceWorker() {
     try {
         await navigator.serviceWorker.register("/sw.js");
     } catch (error) {
-        console.error("GymPulse could not register its service worker.", error);
+        console.error("Gymffeine could not register its service worker.", error);
         toast("Offline app setup failed. The app will still work while online.", "error");
     }
 }

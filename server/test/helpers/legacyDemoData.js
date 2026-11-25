@@ -1,4 +1,4 @@
-// Test fixture: the fictional workspace older GymPulse versions saved in browsers (seeded into
+// Test fixture: the fictional workspace older Gymffeine versions saved in browsers (seeded into
 // every new workspace, or loaded with "Load sample data"). The app no longer ships it; tests use
 // it to check that assets/js/workspace.js removes exactly these records.
 const firstNames = ["Aarav", "Aisha", "Kabir", "Diya", "Arjun", "Meera", "Rohan", "Ishita", "Vivaan", "Ananya", "Reyansh", "Sana", "Aditya", "Kavya", "Ibrahim", "Tara", "Dev", "Nisha", "Neil", "Simran", "Kunal", "Myra", "Zoya", "Rahul", "Anika", "Samar", "Ira", "Yash", "Riya", "Om", "Sahil", "Avni"];

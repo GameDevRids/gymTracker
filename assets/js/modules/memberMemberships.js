@@ -321,7 +321,7 @@ export async function submitMembershipAssignment(form, onUpdated) {
         await Promise.all([
             loadMemberMembershipHistory(memberId),
             loadAllMemberships(),
-            reloadMemberFromApi(memberId).catch((error) => console.error("GymPulse could not reload the member's balance.", error))
+            reloadMemberFromApi(memberId).catch((error) => console.error("Gymffeine could not reload the member's balance.", error))
         ]);
         onUpdated();
         await loadMemberMembershipHistory(memberId);

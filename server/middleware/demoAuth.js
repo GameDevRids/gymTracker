@@ -61,7 +61,7 @@ export function requireDemoAuth(password = process.env.DEMO_PASSWORD, { now = ()
             return next();
         }
 
-        response.setHeader("WWW-Authenticate", 'Basic realm="GymPulse Demo"');
+        response.setHeader("WWW-Authenticate", 'Basic realm="Gymffeine Demo"');
         return response.status(401).json({ error: "Demo password required." });
     };
 }

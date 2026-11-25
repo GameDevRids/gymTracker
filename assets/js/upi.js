@@ -1,5 +1,5 @@
 // UPI payment links and checks. No DOM or storage access: shared by the browser and the server.
-// GymPulse has no payment gateway; the member pays in any UPI app and staff confirm the payment.
+// Gymffeine has no payment gateway; the member pays in any UPI app and staff confirm the payment.
 
 // Same rule as the gym_settings_upi_id_format constraint in migration 011.
 export const UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,200}@[A-Za-z][A-Za-z0-9.-]{1,63}$/;

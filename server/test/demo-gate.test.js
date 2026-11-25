@@ -32,7 +32,7 @@ test("demo password protects every route except /health with HTTP Basic Auth", a
 
     const unauthorized = await fetch(baseUrl);
     assert.equal(unauthorized.status, 401);
-    assert.equal(unauthorized.headers.get("www-authenticate"), 'Basic realm="GymPulse Demo"');
+    assert.equal(unauthorized.headers.get("www-authenticate"), 'Basic realm="Gymffeine Demo"');
     assert.deepEqual(await unauthorized.json(), { error: "Demo password required." });
 
     const invalid = await fetch(`${baseUrl}/assets/js/main.js`, {

@@ -75,7 +75,7 @@ function downloadTemplate() {
                 ["Column", "What to write"],
                 ["Name", "The member's full name. Required."],
                 ["Phone", "10-digit mobile number, with or without +91, spaces or dashes. Required. Each member needs their own number."],
-                ["Plan", "The plan name exactly as in GymPulse (Plans page), for example Monthly. New names can be created during the import."],
+                ["Plan", "The plan name exactly as in Gymffeine (Plans page), for example Monthly. New names can be created during the import."],
                 ["Start date", "When the current plan started, as DD/MM/YYYY. Leave empty if you only know the end date."],
                 ["End date", "When the current plan ends, as DD/MM/YYYY. Leave empty to use the plan's length from the start date."],
                 ["Amount paid", "What the member has paid for this plan, in rupees, for example 1500. Leave empty if nothing was paid."],
@@ -86,7 +86,7 @@ function downloadTemplate() {
             ]
         }
     ]);
-    downloadFile("gympulse-members-template.xlsx", bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    downloadFile("gymffeine-members-template.xlsx", bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 
 // ---------- Step 2: read the file and match columns ----------
@@ -149,7 +149,7 @@ function renderColumns(message = "") {
                 ${job.sheets.length > 1 ? `<div class="field"><label for="import-sheet">Sheet</label><select id="import-sheet" data-import="sheet">${job.sheets.map((item, index) => `<option value="${index}" ${index === job.sheetIndex ? "selected" : ""}>${escapeHTML(item.name)}</option>`).join("")}</select></div>` : ""}
                 <div class="field"><label for="import-header-row">Column headings are in</label><select id="import-header-row" data-import="header-row">${rowOptions}</select></div>
             </div>
-            <p class="helper-text">For each GymPulse field, choose the column in your file. We have guessed where we could.</p>
+            <p class="helper-text">For each Gymffeine field, choose the column in your file. We have guessed where we could.</p>
             <div class="import-columns">${IMPORT_FIELDS.map((field) => `<div class="field"><label for="import-column-${field.key}">${escapeHTML(field.label)}${field.required ? " *" : ""}</label><select id="import-column-${field.key}" data-import-column="${field.key}">${columnOptions(job.columns[field.key])}</select><span class="helper-text">${samples(job.columns[field.key])}</span></div>`).join("")}</div>
             ${message ? `<p class="note-box import-error" role="alert">${escapeHTML(message)}</p>` : ""}`,
         footer: `<button class="button button-secondary" type="button" data-action="import-restart">Back</button><button class="button button-primary" type="button" data-action="import-columns-done">Continue</button>`
@@ -190,7 +190,7 @@ function renderPlans(message = "") {
     }).join("");
     openModal({
         title: "Plans in your file",
-        subtitle: "These plan names are not in GymPulse yet. Choose what to do with each.",
+        subtitle: "These plan names are not in Gymffeine yet. Choose what to do with each.",
         wide: true,
         body: `<div class="import-plans">${items}</div>${message ? `<p class="note-box import-error" role="alert">${escapeHTML(message)}</p>` : ""}`,
         footer: `<button class="button button-secondary" type="button" data-action="import-back-columns">Back</button><button class="button button-primary" type="button" data-action="import-plans-done">Continue</button>`
@@ -248,7 +248,7 @@ function renderPreview() {
     const { ready, problems, duplicates, newMembers, updates, existingMatches: matches } = job.plan;
     const duplicateNote = job.duplicateMode === "update"
         ? "The name and notes from your file replace theirs. The plan and amount paid from your file are added when they don't overlap a plan the member already has."
-        : "They are left as they are in GymPulse.";
+        : "They are left as they are in Gymffeine.";
     const table = (rows, head, cells, empty) => rows.length
         ? `<div class="table-wrap"><table class="import-table"><thead><tr>${head.map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, PREVIEW_LIMIT).map((row) => `<tr>${cells(row).map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > PREVIEW_LIMIT ? `<p class="helper-text">Showing the first ${PREVIEW_LIMIT} of ${rows.length}.</p>` : ""}`
         : `<p class="helper-text">${empty}</p>`;
@@ -261,7 +261,7 @@ function renderPreview() {
         body: `<div class="summary-row">
                 <span class="summary-chip"><strong>${ready.length}</strong> ready to save</span>
                 <span class="summary-chip"><strong>${problems.length}</strong> need attention</span>
-                ${matches ? `<span class="summary-chip"><strong>${matches}</strong> already in GymPulse</span>` : ""}
+                ${matches ? `<span class="summary-chip"><strong>${matches}</strong> already in Gymffeine</span>` : ""}
             </div>
             ${matches ? `<fieldset class="import-duplicates"><legend>${plural(matches, "row has a phone number", "rows have phone numbers")} that already belong to a member</legend>
                 <label class="checkbox-label"><input type="radio" name="import-duplicates" value="skip" data-import="duplicates" ${job.duplicateMode === "skip" ? "checked" : ""}> Skip them</label>
@@ -271,7 +271,7 @@ function renderPreview() {
             ${warned ? `<p class="note-box import-warnings" role="note">${plural(warned, "row has a date", "rows have dates")} worth checking (marked ⚠). They will be saved as they are; go Back to fix your file if they are wrong.</p>` : ""}
             ${table(ready, ["Row", "Name", "Phone", "Plan", "Dates", "Paid"], (row) => [row.rowNumber, `${escapeHTML(row.name)}${row.existing ? " <span class=\"badge-soft\">update</span>" : ""}`, escapeHTML(formatPhone(row.phone)), planLabel(row), dates(row), row.plan && row.amountPaid ? formatINR(row.amountPaid) : "—"], "No rows are ready to save.")}
             ${problems.length ? `<h3 class="import-heading">Need attention · left out</h3>${table(problems, ["Row", "Name", "Phone", "What to fix"], (row) => [row.rowNumber, escapeHTML(row.name || "—"), escapeHTML(row.phoneText || "—"), escapeHTML(row.reasons.join("; "))], "")}` : ""}
-            ${duplicates.length ? `<h3 class="import-heading">Already in GymPulse · skipped</h3>${table(duplicates, ["Row", "Name in your file", "Phone", "Member in GymPulse"], (row) => [row.rowNumber, escapeHTML(row.name), escapeHTML(formatPhone(row.phone)), escapeHTML(row.existing.name)], "")}` : ""}
+            ${duplicates.length ? `<h3 class="import-heading">Already in Gymffeine · skipped</h3>${table(duplicates, ["Row", "Name in your file", "Phone", "Member in Gymffeine"], (row) => [row.rowNumber, escapeHTML(row.name), escapeHTML(formatPhone(row.phone)), escapeHTML(row.existing.name)], "")}` : ""}
             <p class="note-box" style="margin-top:12px">Imported members are not sent any WhatsApp message, and no WhatsApp or photo consent is recorded. Amounts paid are saved as payments with receipts (method “Other”). Fees are the plan prices.</p>`,
         footer: `<button class="button button-secondary" type="button" data-action="${job.unknown?.length ? "import-back-plans" : "import-back-columns"}">Back</button><button class="button button-primary" type="button" data-action="import-save" ${ready.length ? "" : "disabled"}>Save ${plural(ready.length, "member")}</button>`
     });

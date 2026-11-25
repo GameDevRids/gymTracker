@@ -1,5 +1,5 @@
 // The app's empty in-memory workspace, and the cleanup of fictional records that older
-// versions saved in browsers. GymPulse no longer ships any sample data: the demo gym is a
+// versions saved in browsers. Gymffeine no longer ships any sample data: the demo gym is a
 // real gym in the database, filled by server/scripts/seed-demo.js.
 
 export function createEmptyState() {

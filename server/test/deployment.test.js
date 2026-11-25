@@ -30,7 +30,7 @@ after(async () => {
 test("frontend shell is public while protected member APIs require a bearer token", async () => {
     const frontend = await fetch(baseUrl);
     assert.equal(frontend.status, 200);
-    assert.match(await frontend.text(), /GymPulse/);
+    assert.match(await frontend.text(), /Gymffeine/);
 
     const unauthorized = await fetch(`${baseUrl}/api/members`);
     assert.equal(unauthorized.status, 401);
@@ -86,14 +86,14 @@ test("frontend HTML and static assets load with the expected content security po
     const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);
     assert.equal(manifestResponse.status, 200);
     const manifest = await manifestResponse.json();
-    assert.equal(manifest.name, "GymPulse");
+    assert.equal(manifest.name, "Gymffeine");
     assert.equal(manifest.display, "standalone");
     assert.equal((await fetch(`${baseUrl}/index.html`)).status, 200);
     assert.equal((await fetch(`${baseUrl}/sw.js`)).headers.get("service-worker-allowed"), "/");
     const workerResponse = await fetch(`${baseUrl}/sw.js`);
     assert.equal(workerResponse.status, 200);
     const workerSource = await workerResponse.text();
-    assert.match(workerSource, /gympulse-shell-v34/);
+    assert.match(workerSource, /gympulse-shell-v35/);
     // Member photos (signed Storage URLs and the photo API) are never cached by the worker.
     assert.match(workerSource, /if \(isMemberPhoto\(url\)\) return;/);
     assert.match(workerSource, /fetch\(new Request\(request, \{ cache: "no-cache" \}\)\)[\s\S]*?cache\.put\(url\.pathname, copy\)/);

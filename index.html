@@ -8,7 +8,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <title>GymPulse — Gym management</title>
+    <meta name="apple-mobile-web-app-title" content="Gymffeine">
+    <meta name="description" content="Gymffeine: manage your gym's members, renewals, payments and check-ins.">
+    <title>Gymffeine — Gym management</title>
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -37,8 +39,8 @@
     </svg>
     <main id="auth-screen" class="auth-screen">
         <section class="auth-card" aria-labelledby="auth-title">
-            <a class="brand auth-brand" href="/" aria-label="GymPulse"><img class="brand-logo brand-logo-large" src="/assets/icons/mark-on-light.svg" alt=""><span>Gym<span class="brand-light">Pulse</span></span></a>
-            <h1 id="auth-title">Sign in to GymPulse</h1>
+            <a class="brand auth-brand" href="/" aria-label="Gymffeine"><img class="brand-logo brand-logo-large" src="/assets/icons/mark-on-light.svg" alt=""><span>Gym<span class="brand-light">ffeine</span></span></a>
+            <h1 id="auth-title">Sign in to Gymffeine</h1>
             <p id="auth-description">Use your owner account to manage your gym.</p>
             <form id="login-form" class="auth-form">
                 <label for="login-email">Email</label>
@@ -74,7 +76,7 @@
                 <button class="button button-secondary" type="button" id="sign-out-onboarding" data-sign-out>Sign out</button>
             </form>
             <form id="terms-form" class="auth-form" hidden novalidate>
-                <p>Please read the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. They explain what GymPulse stores, who can see it, and your gym's responsibilities for members' data.</p>
+                <p>Please read the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. They explain what Gymffeine stores, who can see it, and your gym's responsibilities for members' data.</p>
                 <label class="auth-check"><input type="checkbox" name="agree" required> I have read and agree to the Terms of Service and Privacy Policy.</label>
                 <p class="auth-error" id="terms-error" role="alert" hidden></p>
                 <button class="button button-primary" type="submit">Agree and continue</button>
@@ -99,8 +101,8 @@
     </main>
     <div class="app-shell" id="app-shell" hidden>
         <aside class="sidebar" id="sidebar">
-            <a class="brand" href="#overview" aria-label="GymPulse overview">
-                <img class="brand-logo" src="/assets/icons/mark-on-dark.svg" alt=""><span>Gym<span class="brand-light">Pulse</span></span>
+            <a class="brand" href="#overview" aria-label="Gymffeine overview">
+                <img class="brand-logo" src="/assets/icons/mark-on-dark.svg" alt=""><span>Gym<span class="brand-light">ffeine</span></span>
             </a>
             <div class="gym-switcher">
                 <span class="gym-avatar">M</span>
@@ -141,7 +143,7 @@
                 <div class="topbar-actions"><span class="today-label" id="today-label"></span></div>
             </header>
             <section class="page-content" id="page-content" tabindex="-1"></section>
-            <footer class="app-footer">GymPulse <span>·</span> Your gym's data is saved in its own private database and is the same on every device you sign in on.</footer>
+            <footer class="app-footer">Gymffeine <span>·</span> Your gym's data is saved in its own private database and is the same on every device you sign in on.</footer>
         </main>
     </div>
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation">

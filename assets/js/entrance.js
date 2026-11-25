@@ -212,7 +212,7 @@ function renewalPanel(result) {
         <p><strong>${escapeHTML(expired)}Renew now: ${escapeHTML(rupees(renewal.amount))}</strong></p>
         <a class="primary button-link" href="${escapeHTML(link)}">Open UPI app</a>
         <div class="qr-box">${qrSvg(link)}</div>
-        <p class="muted small">Paying from another phone? Scan this QR. The front desk confirms your payment in GymPulse.</p>
+        <p class="muted small">Paying from another phone? Scan this QR. The front desk confirms your payment in Gymffeine.</p>
     </div>`;
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "gympulse-shell-v34";
+const CACHE_NAME = "gympulse-shell-v35";
 const APP_SHELL = [
     "/",
     "/index.html",
@@ -153,7 +153,7 @@ self.addEventListener("fetch", (event) => {
             .catch(async () => {
                 const cached = await caches.match(url.pathname);
                 if (cached) return cached;
-                throw new Error(`GymPulse app shell resource is unavailable offline: ${url.pathname}`);
+                throw new Error(`Gymffeine app shell resource is unavailable offline: ${url.pathname}`);
             }));
     }
 });

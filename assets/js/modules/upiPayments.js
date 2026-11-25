@@ -139,7 +139,7 @@ async function createPaymentQrImage(link, amount) {
     context.fillRect(0, 0, width, height);
     context.fillStyle = CARD_COLORS.marigold;
     context.fillRect(0, 0, width, 14);
-    const gym = fitTextBlock(context, state.gym.name || "GymPulse", { weight: 700, family: fonts.heading, max: 46, min: 28, width: width - pad * 2, maxLines: 2 });
+    const gym = fitTextBlock(context, state.gym.name || "Gymffeine", { weight: 700, family: fonts.heading, max: 46, min: 28, width: width - pad * 2, maxLines: 2 });
     context.fillStyle = CARD_COLORS.marigold;
     setFont(context, 700, gym.size, fonts.heading);
     let y = 56;
@@ -226,7 +226,7 @@ function sharePaymentQr(button) {
 /** The ₹1 test QR shown in Settings, from the values typed in the form. */
 export function renderUpiTestQr(upiId, payeeName) {
     try {
-        const link = buildUpiLink({ upiId, payeeName: payeeName || state.gym.name, amount: 1, note: `${state.gym.name || "GymPulse"} test` });
+        const link = buildUpiLink({ upiId, payeeName: payeeName || state.gym.name, amount: 1, note: `${state.gym.name || "Gymffeine"} test` });
         return `<div class="payment-qr upi-test"><div class="payment-qr-code">${qrSvg(link, "Test UPI QR code for ₹1")}</div><div class="payment-qr-info"><span class="payment-qr-label">Test QR</span><strong class="payment-qr-amount">₹1.00</strong><span class="helper-text">Scan with your phone's UPI app. It should show ${escapeHTML(payeeName || state.gym.name || "your name")} and ₹1.00. You don't need to pay.</span></div></div>`;
     } catch (error) {
         return `<p class="helper-text">${escapeHTML(upiId ? error.message : "Enter your UPI ID to see a ₹1 test QR.")}</p>`;
@@ -343,7 +343,7 @@ export async function createReceiptCard(receipt) {
     context.fillRect(0, 0, RECEIPT_WIDTH, 16);
 
     let y = 52;
-    const gymName = fitTextBlock(context, gym.name || "GymPulse", { weight: 700, family: fonts.heading, max: 48, min: 30, width, maxLines: 2 });
+    const gymName = fitTextBlock(context, gym.name || "Gymffeine", { weight: 700, family: fonts.heading, max: 48, min: 30, width, maxLines: 2 });
     context.fillStyle = CARD_COLORS.marigold;
     setFont(context, 700, gymName.size, fonts.heading);
     gymName.lines.forEach((line) => { y += gymName.lineHeight; context.fillText(line, pad, y); });

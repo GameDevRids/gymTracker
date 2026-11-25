@@ -12,7 +12,7 @@ router.get("/workbook", ownerOnly("Only the gym owner can download all of the gy
         const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
         response.set({
             "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "Content-Disposition": `attachment; filename="gympulse-data-${day}.xlsx"`,
+            "Content-Disposition": `attachment; filename="gymffeine-data-${day}.xlsx"`,
             "Cache-Control": "no-store"
         });
         response.send(Buffer.from(bytes));

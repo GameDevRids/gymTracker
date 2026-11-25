@@ -10,7 +10,7 @@ export function memberQrText(token) {
     return `${CHECKIN_PREFIX}${token}`;
 }
 
-/** The token from a scanned QR, or null when the QR is not a GymPulse check-in code. */
+/** The token from a scanned QR, or null when the QR is not a Gymffeine check-in code. */
 export function parseCheckinQr(text) {
     const value = String(text ?? "").trim();
     if (!value.startsWith(CHECKIN_PREFIX)) return null;

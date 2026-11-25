@@ -54,7 +54,7 @@ function renderPayments() {
         <div class="summary-row"><span class="summary-chip"><strong>${formatINR(page.monthTotal)}</strong> collected this month</span><span class="summary-chip"><strong>${formatINR(pending)}</strong> outstanding</span><span class="summary-chip"><strong>${page.total}</strong> payments</span></div>
         <div class="toolbar"><input class="search-field" id="payment-search" type="search" placeholder="Search receipts, members or UTR…" aria-label="Search payments"><select class="field-control" id="payment-method-filter" aria-label="Filter by payment method"><option value="all">All methods</option>${["UPI", "Cash", "Card", "Other"].map((method) => `<option>${method}</option>`).join("")}</select><input class="field-control" id="payment-date-filter" type="date" aria-label="Filter payments by date"></div>
         ${content}${shown}
-        <div class="note-box" style="margin-top:13px">GymPulse has no payment gateway and can't see your bank. Staff confirm each payment has arrived before marking it paid.</div>`;
+        <div class="note-box" style="margin-top:13px">Gymffeine has no payment gateway and can't see your bank. Staff confirm each payment has arrived before marking it paid.</div>`;
 }
 
 const memberExpiry = (member) => getCurrentMembership(member.id)?.end_date || member.expiryDate || "";

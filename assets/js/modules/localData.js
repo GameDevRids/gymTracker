@@ -1,4 +1,4 @@
-// "Move my saved data to the cloud": the one-time move of what an older version of GymPulse
+// "Move my saved data to the cloud": the one-time move of what an older version of Gymffeine
 // kept only in this browser (settings, the expiry reminder message, "Reminded" marks, check-ins,
 // gym phone and address). Only values the gym has not saved yet are filled in. Afterwards the
 // browser's copy is deleted and the app never reads it again.
@@ -43,7 +43,7 @@ function itemList(data) {
 export function renderLocalDataSettings() {
     const data = localDataToMove();
     if (!data?.any) return "";
-    return `<section class="card settings-section note-card" id="local-data-settings"><h2>Saved only in this browser</h2><p class="helper-text">An older version of GymPulse kept some of your data only on this device. Move it to your gym's database so every phone sees the same.</p><button class="button button-secondary" type="button" data-action="open-local-data">Move my saved data to the cloud</button></section>`;
+    return `<section class="card settings-section note-card" id="local-data-settings"><h2>Saved only in this browser</h2><p class="helper-text">An older version of Gymffeine kept some of your data only on this device. Move it to your gym's database so every phone sees the same.</p><button class="button button-secondary" type="button" data-action="open-local-data">Move my saved data to the cloud</button></section>`;
 }
 
 export function openLocalDataDialog() {
@@ -55,8 +55,8 @@ export function openLocalDataDialog() {
         : "";
     openModal({
         title: "Move my saved data to the cloud",
-        subtitle: "One time only. Nothing you have already saved in GymPulse is overwritten.",
-        body: `<p>An older version of GymPulse saved these only in this browser:</p>
+        subtitle: "One time only. Nothing you have already saved in Gymffeine is overwritten.",
+        body: `<p>An older version of Gymffeine saved these only in this browser:</p>
             ${items.length ? `<ul class="local-data-list">${items.map((item) => `<li>${escapeHTML(item)}</li>`).join("")}</ul>` : ""}
             ${old}
             <p class="helper-text" style="margin-top:12px">Settings you have already chosen for your gym are kept. "Reminded" marks are moved only for members who agreed to WhatsApp updates and whose plan still ends on the same day. After the move, this browser's copy is deleted.</p>
@@ -124,7 +124,7 @@ export function handleLocalDataAction(action, onDone) {
     if (action === "download-local-records") {
         const data = localDataToMove();
         try {
-            downloadCSV("gympulse-old-browser-records.csv", data?.oldRecords || []);
+            downloadCSV("gymffeine-old-browser-records.csv", data?.oldRecords || []);
         } catch (error) {
             toast(error.message || "The old records could not be downloaded.", "error");
         }

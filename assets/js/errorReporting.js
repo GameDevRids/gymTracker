@@ -45,7 +45,7 @@ export function reportError(error, source = "") {
 export function startErrorReporting({ view } = {}) {
     if (typeof view === "function") currentView = view;
     window.addEventListener("error", (event) => {
-        // Errors from browser extensions and other sites' scripts are not GymPulse's.
+        // Errors from browser extensions and other sites' scripts are not Gymffeine's.
         if (event.filename && !event.filename.startsWith(window.location.origin)) return;
         reportError(event.error || event.message, event.filename ? `${event.filename.replace(window.location.origin, "")}:${event.lineno}:${event.colno}` : "");
     });

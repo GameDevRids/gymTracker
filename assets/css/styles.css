@@ -331,7 +331,7 @@ body.whatsapp-fullscreen { overflow: hidden; }
     .inline-actions .text-button { min-width: 44px; }
 }
 
-/* GymPulse logo mark next to the name (decorative; the name is written beside it) */
+/* Gymffeine logo mark next to the name (decorative; the name is written beside it) */
 .brand-logo { display: block; flex: none; width: auto; height: 32px; }
 .brand-logo-large { height: 48px; }
 .auth-brand { gap: 14px; }

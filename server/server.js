@@ -173,7 +173,7 @@ app.use((error, _request, response, _next) => {
 
 function startServer() {
     const server = app.listen(port, host, () => {
-        logger.info({ host, port, hostSource, portSource }, `GymPulse server listening on ${host}:${port}.`);
+        logger.info({ host, port, hostSource, portSource }, `Gymffeine server listening on ${host}:${port}.`);
     });
     warnIfNoSupportWhatsApp();
     let shuttingDown = false;

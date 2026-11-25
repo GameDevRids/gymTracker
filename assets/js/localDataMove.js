@@ -1,4 +1,4 @@
-// What an older version of GymPulse kept only in one browser, sorted into what can be moved to
+// What an older version of Gymffeine kept only in one browser, sorted into what can be moved to
 // the database ("Move my saved data to the cloud"). No DOM or browser-state imports, so the
 // rules are tested in Node.
 import { DEFAULT_REMINDER_TEMPLATES } from "./reminderMessage.js";

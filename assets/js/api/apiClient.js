@@ -70,7 +70,7 @@ async function refreshSession() {
                 ...(typeof AbortSignal?.timeout === "function" ? { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) } : {})
             });
         } catch {
-            throw new SessionError("GymPulse could not reach the server to restore your session.", 0);
+            throw new SessionError("Gymffeine could not reach the server to restore your session.", 0);
         }
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || !payload?.data?.access_token) {
