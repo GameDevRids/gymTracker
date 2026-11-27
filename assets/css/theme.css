@@ -631,3 +631,12 @@ p.attention-clear.is-all { margin: 0 0 15px; padding: 12px 16px; border: 1px sol
 .auth-check-page dt { margin-top: 12px; font-weight: 600; }
 .auth-check-page dd { margin: 0; line-height: 1.45; }
 .auth-check-note { font-size: 13px; opacity: .75; }
+
+/* First paint, before the app has decided (assets/js/boot.js sets these classes on <html>).
+   Saved session: the app shell with its placeholders, never Sign in. No saved session: Sign in
+   alone, without the phone's bottom bar. main.js removes "booting" once it shows a screen. */
+html.booting.has-session #auth-screen { display: none !important; }
+html.booting.has-session #app-shell[hidden] { display: block !important; }
+html.booting.has-session #gym-name-label,
+html.booting.has-session .gym-avatar { visibility: hidden; }
+html.booting:not(.has-session) .mobile-bottom-nav { display: none !important; }

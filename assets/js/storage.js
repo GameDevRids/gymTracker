@@ -62,7 +62,7 @@ export function clearSavedWorkspace(userId) {
     }
 }
 
-/** Conveniences only: { view, memberFilter, memberSort, expiringDays }. */
+/** Conveniences only: { memberFilter, memberSort, expiringDays, tabs }. */
 export function readUiPreferences() {
     return readJson(UI_KEY) || {};
 }

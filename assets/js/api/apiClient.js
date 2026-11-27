@@ -237,7 +237,8 @@ export function setUnauthorizedHandler(handler) {
 
 // While any request has been waiting more than SLOW_MS (a sleeping server waking up), the page gets
 // data-server-slow, which shows "Waking up the server…". It goes away when the request ends.
-const SLOW_MS = 3000;
+// 4 s: a normal open never shows it, only a server that is really waking up.
+const SLOW_MS = 4000;
 let slowRequests = 0;
 function markSlow(delta) {
     slowRequests = Math.max(0, slowRequests + delta);

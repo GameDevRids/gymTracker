@@ -19,6 +19,8 @@ export async function startFakeSupabase({ reuseIntervalMs = 1000 } = {}) {
     const refreshTokens = new Map();
     const revokedSessions = new Set();
     const log = [];
+    // How long Auth takes to answer (ms), so a test can see what the app shows meanwhile.
+    let authDelayMs = 0;
 
     function issue(session) {
         const access = token();
@@ -91,7 +93,7 @@ export async function startFakeSupabase({ reuseIntervalMs = 1000 } = {}) {
             const url = new URL(request.url, "http://fake");
             let body = {};
             try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
-            if (url.pathname.startsWith("/auth/v1/")) return auth(request, response, url, body);
+            if (url.pathname.startsWith("/auth/v1/")) return setTimeout(() => auth(request, response, url, body), authDelayMs);
             if (url.pathname.startsWith("/rest/v1/")) return rest(request, response, url);
             if (url.pathname.startsWith("/storage/v1/")) return send(response, 200, []);
             return send(response, 404, { message: "not found" });
@@ -102,6 +104,14 @@ export async function startFakeSupabase({ reuseIntervalMs = 1000 } = {}) {
         url: `http://127.0.0.1:${server.address().port}`,
         log,
         reuseIntervalMs,
+        // Signed out everywhere (password changed, session revoked): every token stops working.
+        setAuthDelay(ms) {
+            authDelayMs = ms;
+        },
+        revokeAll() {
+            accessTokens.clear();
+            for (const entry of refreshTokens.values()) revokedSessions.add(entry.session);
+        },
         close: () => new Promise((resolve) => server.close(resolve))
     };
 }

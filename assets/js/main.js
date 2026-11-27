@@ -86,8 +86,9 @@ const viewTitles = {
 const uiPreferences = readUiPreferences();
 const MEMBER_FILTERS = ["all", "active", "expiring", "in_grace", "lapsed", "old", "upcoming", "on_hold", "none", "blocked"];
 const MEMBER_SORTS = ["name", "expiry", "joined"];
-// A link like #renewals wins over the last page; an old page id (a bookmark, a saved page) opens its new home.
-const startPage = resolveView(window.location.hash) || resolveView(uiPreferences.view);
+// One landing page: the one in the address (#renewals, an old bookmark's new home), else Today.
+// The last page used is not reopened, so startup never moves from one page to another.
+const startPage = resolveView(window.location.hash);
 let currentView = startPage && startPage.view !== "profile" ? startPage.view : DEFAULT_VIEW;
 let renewalsTab = resolveTab(startPage?.tab || uiPreferences.renewalsTab);
 setEnquiryTab(uiPreferences.enquiryTab);
@@ -112,7 +113,14 @@ let shellUserId = "";
 let localDataOffered = false;
 let profileLoading = "";
 
+/** The app has chosen what to show: the first-paint classes from boot.js stop applying. */
+function endBoot({ signedIn = true } = {}) {
+    document.documentElement.classList.remove("booting");
+    if (!signedIn) document.documentElement.classList.remove("has-session");
+}
+
 function showAuthScreen(onboarding = false, message = "") {
+    endBoot({ signedIn: false });
     document.querySelector("#auth-screen").hidden = false;
     document.querySelector("#app-shell").hidden = true;
     document.querySelector(".mobile-bottom-nav").hidden = true;
@@ -168,6 +176,7 @@ function startAuthenticatedApp(session) {
     document.querySelector("#auth-screen").hidden = true;
     document.querySelector("#app-shell").hidden = false;
     document.querySelector(".mobile-bottom-nav").hidden = false;
+    endBoot();
     document.querySelector("#gym-name-label").textContent = session.gym.name;
     document.querySelector(".gym-avatar").textContent = session.gym.name.trim().slice(0, 1).toUpperCase() || "G";
     const ownerName = session.user.email || "Gym owner";
@@ -513,7 +522,6 @@ function navigate(id, tab) {
     if (currentView === "scan" && view !== "scan") stopCheckInScreen();
     currentView = view;
     if (view !== "profile") profileId = "";
-    saveUiPreferences({ view });
     syncHash(view);
     if (view === "overview") loadSetupPlans(() => { if (currentView === "overview") render(); });
     render();
@@ -2219,22 +2227,9 @@ setUnauthorizedHandler((reason = "session_rejected_in_use") => {
     clearSessionHint();
     clearAuthSession();
     activeSession = null;
-    saveAuthNotice("Your session expired. Please sign in again.");
+    saveAuthNotice("Please sign in again.");
     window.location.reload();
 });
-// "Connecting…" on the sign-in card while the server wakes up or the connection comes back.
-function showConnecting(attempt) {
-    showAuthScreen(false);
-    document.querySelector("#login-form").hidden = true;
-    document.querySelector("#connecting-panel").hidden = false;
-    document.querySelector("#auth-title").textContent = "Connecting…";
-    document.querySelector("#auth-description").textContent = "";
-    document.querySelector("#auth-description").hidden = true;
-    document.querySelector("#connecting-note").textContent = attempt >= 2
-        ? "The server is taking a moment to wake up, or your connection is down. Trying again…"
-        : "Restoring your session.";
-}
-
 /** Records why the app sent this device to Sign in: in Sentry, and on this device for #auth-check. */
 function recordSignIn({ reason, detail = "", kept = readSessionHint()?.kept }) {
     reportSignInShown({ reason, detail, kept });
@@ -2245,17 +2240,8 @@ async function restoreSessionOnLoad() {
     // A reset link from the email opens the new-password form, not a saved session.
     if (startPasswordResetIfLinked()) return;
     const hint = readSessionHint();
-    // Reopened while the saved access token is still good: start signed in at once, with no
-    // refresh, so no new refresh cookie has to be saved (a phone can lose that write when it
-    // closes the app, and the spent cookie left behind would end the session).
-    const saved = savedSession(hint);
-    if (saved) {
-        acceptSession(saved);
-        return;
-    }
-    // Signed in on this device before: the app's screens straight away, from the saved note,
-    // with "Waking up the server…" while the session restores. Otherwise "Connecting…" from the
-    // start, so a slow (cold) server never shows the sign-in form to someone still signed in.
+    // Signed in on this device before: the app's screens straight away, from the saved note
+    // (boot.js already painted the shell). The server checks the session in the background.
     let shellShown = false;
     if (hint) {
         try {
@@ -2266,10 +2252,24 @@ async function restoreSessionOnLoad() {
             shellUserId = "";
         }
     }
-    if (!shellShown) showConnecting(0);
+    // Reopened while the saved access token is still good: signed in at once, with no refresh,
+    // so no new refresh cookie has to be saved (a phone can lose that write when it closes the
+    // app, and the spent cookie left behind would end the session). The first API requests
+    // check it; a refused session then goes to Sign in with "Please sign in again."
+    const saved = savedSession(hint);
+    if (saved) {
+        acceptSession(saved);
+        return;
+    }
+    // No saved note: Sign in at once. The cookie is still tried quietly behind it (a browser
+    // signed in before the note existed); if it works, the app opens.
+    const notice = shellShown ? "" : takeAuthNotice();
+    if (!shellShown) showAuthScreen(false, notice);
     try {
         // Keeps trying through a sleeping server or no network; only a rejected session gives up.
-        const session = await restoreAuthSessionWithRetry({ onWaiting: shellShown ? () => {} : showConnecting });
+        const session = await restoreAuthSessionWithRetry();
+        // Signed in with the form meanwhile: that session is the one in use.
+        if (activeSession) return;
         if (session) {
             acceptSession(session);
             return;
@@ -2281,8 +2281,9 @@ async function restoreSessionOnLoad() {
         }
         clearSessionHint();
         shellUserId = "";
-        showAuthScreen(false, takeAuthNotice() || (hint ? "Your session ended. Please sign in again." : ""));
+        showAuthScreen(false, notice || takeAuthNotice() || (hint ? "Please sign in again." : ""));
     } catch (error) {
+        if (activeSession) return;
         // Not a refused session (those resolve to null), so the note is kept for the next open.
         recordSignIn({ reason: "restore_failed", kept: hint?.kept });
         shellUserId = "";
@@ -2303,6 +2304,7 @@ function showSavedShell(hint) {
     document.querySelector("#app-shell").hidden = false;
     document.querySelector(".mobile-bottom-nav").hidden = false;
     render();
+    endBoot();
 }
 
 restoreSessionOnLoad();

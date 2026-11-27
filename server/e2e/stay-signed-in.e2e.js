@@ -1,12 +1,12 @@
-// Browser test: "Keep me signed in" survives closing the whole browser, the way Android closes
-// the installed app (sessionStorage and in-memory state are gone, the profile stays).
+// Browser tests for startup and staying signed in, the way Android closes and reopens the
+// installed app (sessionStorage and in-memory state are gone, the profile stays).
 // Runs the real Gymffeine server against a fake Supabase (./fakeSupabase.js): no real project,
 // no real data. Run with: npm run test:e2e  (uses installed Chrome, or Playwright's Chromium).
 // Logs, at each step, the names (never values) of localStorage/sessionStorage keys and cookies.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,10 +70,18 @@ after(async () => {
 });
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+// A phone-sized screen, so the bottom bar is part of what is checked.
 const launch = (userDataDir) => chromium.launchPersistentContext(userDataDir, {
     headless: true,
+    viewport: { width: 390, height: 800 },
     ...(process.platform === "win32" && existsSync(chrome) ? { channel: "chrome" } : {})
 });
+// Screenshots of the first second after reopening, kept for a look when a test fails.
+const shotsDir = join(tmpdir(), "gymffeine-e2e-screenshots");
+mkdirSync(shotsDir, { recursive: true });
+// The Google Fonts stylesheet is outside this test's control; blocked so the first paint
+// never waits on the internet.
+const blockFonts = (context) => context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
 
 /** Key and cookie names only, plus whether each cookie outlives the browser. Never values. */
 async function storageReport(context, page) {
@@ -86,11 +94,11 @@ async function storageReport(context, page) {
 /** Waits until the page settles on the app (Today) or the Sign in form. */
 async function settledScreen(page) {
     await page.waitForFunction(() => {
-        const shown = (selector) => { const element = document.querySelector(selector); return element && !element.hidden && element.offsetParent !== null; };
+        const shown = (selector) => Boolean(document.querySelector(selector)?.checkVisibility());
         const today = shown("#app-shell") && !shown("#auth-screen") && document.querySelector("#current-page")?.textContent.trim() === "Today";
         return today || shown("#login-form");
     }, null, { timeout: 30000 });
-    return page.evaluate(() => (document.querySelector("#login-form")?.offsetParent ? "sign-in" : "today"));
+    return page.evaluate(() => (document.querySelector("#login-form").checkVisibility() ? "sign-in" : "today"));
 }
 
 function newProfile() {
@@ -102,10 +110,39 @@ function newProfile() {
 /** Opens the app in a fresh browser on this profile; prepare(context) runs before the page loads. */
 async function openApp(userDataDir, prepare = async () => {}) {
     const context = await launch(userDataDir);
+    await blockFonts(context);
     await prepare(context);
     const page = context.pages()[0] || await context.newPage();
     await page.goto(baseUrl);
     return { context, page };
+}
+
+/**
+ * Reopens the app and records its first second: at 0, 200, 500 and 1000 ms after the page
+ * starts loading, whether Sign in and the app shell are visible, the page title, and a screenshot.
+ */
+async function openAndWatch(userDataDir, name) {
+    const context = await launch(userDataDir);
+    await blockFonts(context);
+    const page = context.pages()[0] || await context.newPage();
+    const started = Date.now();
+    await page.goto(baseUrl, { waitUntil: "commit" });
+    const frames = [];
+    for (const at of [0, 200, 500, 1000]) {
+        const wait = at - (Date.now() - started);
+        if (wait > 0) await page.waitForTimeout(wait);
+        const path = join(shotsDir, `${name}-${at}ms.png`);
+        await page.screenshot({ path }).catch(() => {});
+        frames.push({
+            at,
+            signIn: await page.isVisible("#login-form").catch(() => false),
+            shell: await page.isVisible("#app-shell").catch(() => false),
+            title: ((await page.textContent("#current-page").catch(() => "")) || "").trim(),
+            path
+        });
+    }
+    console.log(`${name}, first second:`, JSON.stringify(frames.map(({ path: _path, ...frame }) => frame)));
+    return { context, page, frames };
 }
 
 async function signIn(page, { remember = true } = {}) {
@@ -117,6 +154,10 @@ async function signIn(page, { remember = true } = {}) {
     await page.waitForFunction(() => document.querySelector("#auth-screen").hidden || !document.querySelector("#auth-error").hidden, null, { timeout: 30000 });
     assert.equal(await page.evaluate(() => (document.querySelector("#auth-error").hidden ? "" : document.querySelector("#auth-error").textContent)), "", "sign-in failed");
     assert.equal(await settledScreen(page), "today");
+    // Chrome saves localStorage to disk in batches; closing straight away can lose the write
+    // (on a phone: the app killed within a second of signing in, which then restores from the
+    // cookie instead). Give it a moment, as a person would.
+    await page.waitForTimeout(2000);
 }
 
 /** The screen once the app has finished restoring (any late sign-out would show by then). */
@@ -126,19 +167,32 @@ async function finalScreen(page) {
     return settledScreen(page);
 }
 
-test("Keep me signed in: closing and reopening the browser opens Today, not Sign in", async () => {
+async function expectSignInAgain(page) {
+    await page.waitForFunction(() => document.querySelector("#login-form").checkVisibility() && !document.querySelector("#auth-error").hidden, null, { timeout: 30000 });
+    assert.equal((await page.textContent("#auth-error")).trim(), "Please sign in again.");
+}
+
+test("Keep me signed in: reopening shows the app from the first frame, on Today, never Sign in", async () => {
     const profile = newProfile();
     fake.log.length = 0;
     let { context, page } = await openApp(profile);
     try {
         console.log("step 1, before sign-in:", JSON.stringify(await storageReport(context, page)));
         await signIn(page);
+        // The last page used is Renewals; reopening still lands on Today, with no jump.
+        await page.click('.mobile-nav-link[data-view="renewals"]');
+        await page.waitForFunction(() => document.querySelector("#current-page").textContent.trim() === "Renewals");
         console.log("step 1, signed in:", JSON.stringify(await storageReport(context, page)));
         // 2. Close the whole browser: sessionStorage and memory go, like Android closing the app.
         await context.close();
         console.log("step 2, browser closed");
         // 3. Reopen with the same profile.
-        ({ context, page } = await openApp(profile));
+        let frames;
+        ({ context, page, frames } = await openAndWatch(profile, "signed-in"));
+        for (const frame of frames) assert.equal(frame.signIn, false, `Sign in was visible at ${frame.at} ms (${frame.path})`);
+        const at500 = frames.find((frame) => frame.at === 500);
+        assert.equal(at500.shell, true, `the app shell was not visible by 500 ms (${at500.path})`);
+        for (const frame of frames.filter((item) => item.shell)) assert.equal(frame.title, "Today", `the app showed ${frame.title} at ${frame.at} ms`);
         const screen = await finalScreen(page);
         console.log("step 3, reopened:", JSON.stringify({ screen, ...(await storageReport(context, page)) }));
         console.log("fake Supabase auth calls:", fake.log.join(", "));
@@ -159,6 +213,63 @@ test("Keep me signed in: closing and reopening the browser opens Today, not Sign
     }
 });
 
+test("no saved session: Sign in shows at once, and the app shell never does", async () => {
+    const { context, frames } = await openAndWatch(newProfile(), "no-session");
+    try {
+        for (const frame of frames) assert.equal(frame.shell, false, `the app shell was visible at ${frame.at} ms (${frame.path})`);
+        const at500 = frames.find((frame) => frame.at === 500);
+        assert.equal(at500.signIn, true, `Sign in was not visible by 500 ms (${at500.path})`);
+    } finally {
+        await context.close().catch(() => {});
+    }
+});
+
+test("a revoked session: the app shell shows first, then Sign in with 'Please sign in again.'", async () => {
+    const profile = newProfile();
+    let { context, page } = await openApp(profile);
+    try {
+        await signIn(page);
+        await context.close();
+        fake.revokeAll();
+        // A real server takes a moment to answer; the app must show its shell meanwhile.
+        fake.setAuthDelay(1500);
+        let frames;
+        ({ context, page, frames } = await openAndWatch(profile, "revoked"));
+        for (const frame of frames) assert.equal(frame.signIn, false, `Sign in showed at ${frame.at} ms, before the server had answered`);
+        assert.equal(frames.find((frame) => frame.at === 500).shell, true, "the app shell shows first");
+        await expectSignInAgain(page);
+    } finally {
+        fake.setAuthDelay(0);
+        await context.close().catch(() => {});
+    }
+});
+
+test("an expired saved session whose refresh is refused: the app shell, then Sign in with the message", async () => {
+    const profile = newProfile();
+    let { context, page } = await openApp(profile);
+    try {
+        await signIn(page);
+        // The saved access token ran out while the app was closed...
+        await page.evaluate(() => {
+            const note = JSON.parse(localStorage.getItem("gympulse.session-hint"));
+            localStorage.setItem("gympulse.session-hint", JSON.stringify({ ...note, expiresAt: Date.now() - 1000 }));
+        });
+        await context.close();
+        // ...and the refresh token was revoked too.
+        fake.revokeAll();
+        // A real server takes a moment to answer; the app must show its shell meanwhile.
+        fake.setAuthDelay(1500);
+        let frames;
+        ({ context, page, frames } = await openAndWatch(profile, "expired"));
+        for (const frame of frames) assert.equal(frame.signIn, false, `Sign in showed at ${frame.at} ms, before the server had answered`);
+        assert.equal(frames.find((frame) => frame.at === 500).shell, true, "the app shell shows first");
+        await expectSignInAgain(page);
+    } finally {
+        fake.setAuthDelay(0);
+        await context.close().catch(() => {});
+    }
+});
+
 // Android can kill the app before Chrome writes a new cookie to disk. Each app open used to
 // spend the refresh token for a new one, so a lost write left only a spent token, and sending
 // it again later makes Supabase revoke the whole session: signed out on the next open.
@@ -166,10 +277,9 @@ test("Keep me signed in survives a reopen whose new refresh cookie was never sav
     const profile = newProfile();
     fake.log.length = 0;
     let { context, page } = await openApp(profile);
-    let firstCookies;
     try {
         await signIn(page);
-        firstCookies = await context.cookies();
+        const firstCookies = await context.cookies();
         await context.close();
         // Reopen once (this used to swap the refresh token)...
         ({ context, page } = await openApp(profile));

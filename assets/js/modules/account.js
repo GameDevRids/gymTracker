@@ -51,6 +51,8 @@ export function showAuthForm(name, { message = "", kind = "error", title, descri
         terms: ["Before you start", "Gymffeine is in beta. Please agree to how it works and how it handles data."],
         deletion: ["Gym scheduled for deletion", ""]
     };
+    // The app chose a sign-in screen panel: boot.js's first-paint classes stop applying.
+    document.documentElement.classList.remove("booting", "has-session");
     $("#auth-screen").hidden = false;
     $("#app-shell").hidden = true;
     $(".mobile-bottom-nav").hidden = true;
