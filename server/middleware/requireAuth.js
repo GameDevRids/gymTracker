@@ -13,6 +13,13 @@ export async function loadGymMembership(client, userId) {
     return result;
 }
 
+/** supabase-js reports no network or a Supabase outage as AuthRetryableFetchError (status 0 or 5xx). */
+export function isTemporaryAuthError(error) {
+    if (!error) return false;
+    if (error.name === "AuthRetryableFetchError") return true;
+    return Number.isInteger(error.status) && (error.status === 0 || error.status >= 500);
+}
+
 /**
  * allowPendingDeletion: routes that still work while the gym waits to be erased (the account
  * page, to cancel, and the owner's full data download). Everything else answers 423.
@@ -25,6 +32,9 @@ export function requireAuth({ allowNoGym = false, allowPendingDeletion = false, 
 
         try {
             const { data: { user } = {}, error } = await client.auth.getUser(authorization[1]);
+            // Supabase unreachable or failing is not a bad token: answering 401 would make the
+            // page refresh its session for nothing, so it is a 503 the page simply retries.
+            if (isTemporaryAuthError(error)) return response.status(503).json({ status: "error", message: "Authentication service is unavailable." });
             if (error || !user) return response.status(401).json({ status: "error", message: "Access token is invalid or expired." });
             const { data: membership, error: gymError } = await loadGymMembership(client, user.id);
             if (gymError) {

@@ -32,7 +32,7 @@ import { fetchActivePlans } from "./api/plansApi.js";
 import { handleImportAction, handleImportChange, handleImportFile, openMemberImport } from "./modules/memberImportUi.js";
 import { createMemberPlanAssignment, fetchMemberMembershipHistory } from "./api/membershipsApi.js";
 import { createPayment, fetchMemberPayments } from "./api/paymentsApi.js";
-import { apiClient, clearAuthSession, ensureFreshSession, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
+import { apiClient, clearAuthSession, ensureFreshSession, lastSessionRejection, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
 import { markReminderSent, reminderBlocker, reminderKey, renderExpiring } from "./modules/expiring.js";
 import { renderOperationsPage, drawAnalyticsCharts, renderFollowups, retentionRows } from "./modules/operations.js";
 import { DEFAULT_VIEW, renewalsBadgeCount, resolveTab, resolveView } from "./navigation.js";
@@ -61,7 +61,8 @@ import { MEMBER_NAME_MESSAGES, addDays, cleanMemberName, displayName, downloadCS
 import { readUiPreferences, saveUiPreferences } from "./storage.js";
 import { bindAuthPasswordLinks, checkAccountBeforeApp, downloadGymWorkbook, handleAuthPasswordSubmit, handleTermsSubmit, openDeleteGymDialog, reportProblemUrl, setAccountEmail, startPasswordResetIfLinked, submitChangePassword, submitDeleteGym } from "./modules/account.js";
 import { APP_VERSION } from "./version.js";
-import { startErrorReporting } from "./errorReporting.js";
+import { reportSignInShown, startErrorReporting } from "./errorReporting.js";
+import { clearSessionHint, readSessionHint, saveSessionHint } from "./sessionHint.js";
 import { handleRenewSubmit, openRenewSheet } from "./modules/renewSheet.js";
 import { handleHoldAction, handleHoldSubmit, loadMemberHolds } from "./modules/holds.js";
 import { STATUS_LABELS } from "./memberStatus.js";
@@ -105,6 +106,8 @@ let expiringStatus = "loading";
 let membersStatus = "loading";
 let expiringRequestVersion = 0;
 let activeSession;
+// The user whose workspace was started from the saved session note while the session restores.
+let shellUserId = "";
 let localDataOffered = false;
 let profileLoading = "";
 
@@ -222,8 +225,11 @@ function afterLocalDataMove() {
 }
 
 function acceptSession(session) {
-    startWorkspace(session.user.id);
+    // Already started from the saved note on app open: keep what is on screen.
+    if (shellUserId !== session.user.id) startWorkspace(session.user.id);
+    shellUserId = "";
     setAuthSession(session);
+    saveSessionHint(session);
     activeSession = session;
     // Terms first (once per version), then the app, or the "scheduled for deletion" screen.
     checkAccountBeforeApp(session, () => {
@@ -1969,6 +1975,8 @@ document.addEventListener("submit", handleSubmit);
  * "keep me signed in" cookies, then this page forgets its token and reloads to the sign-in screen.
  */
 async function signOut() {
+    reportSignInShown({ reason: "signed_out", kept: readSessionHint()?.kept });
+    clearSessionHint();
     try {
         await apiClient.post("/api/auth/logout", {});
     } catch (error) {
@@ -2201,7 +2209,10 @@ document.addEventListener("visibilitychange", () => {
     if (activeSession) ensureFreshSession().catch(() => {});
     if (currentView === "scan") startCheckInScreen(rerenderCheckIn);
 });
-setUnauthorizedHandler(() => {
+// Supabase refused the session while the app was open (never a network error or a sleeping server).
+setUnauthorizedHandler((reason = "session_rejected_in_use") => {
+    reportSignInShown({ reason, detail: lastSessionRejection().reason, kept: readSessionHint()?.kept });
+    clearSessionHint();
     clearAuthSession();
     activeSession = null;
     saveAuthNotice("Your session expired. Please sign in again.");
@@ -2223,17 +2234,57 @@ function showConnecting(attempt) {
 async function restoreSessionOnLoad() {
     // A reset link from the email opens the new-password form, not a saved session.
     if (startPasswordResetIfLinked()) return;
-    // "Connecting…" from the start, so a slow (cold) server never leaves the sign-in form
-    // showing to someone who is in fact still signed in.
-    showConnecting(0);
+    // Signed in on this device before: the app's screens straight away, from the saved note,
+    // with "Waking up the server…" while the session restores. Otherwise "Connecting…" from the
+    // start, so a slow (cold) server never shows the sign-in form to someone still signed in.
+    const hint = readSessionHint();
+    let shellShown = false;
+    if (hint) {
+        try {
+            showSavedShell(hint);
+            shellShown = true;
+        } catch (error) {
+            console.error("Gymffeine could not draw the app before the session was back.", error);
+            shellUserId = "";
+        }
+    }
+    if (!shellShown) showConnecting(0);
     try {
         // Keeps trying through a sleeping server or no network; only a rejected session gives up.
-        const session = await restoreAuthSessionWithRetry({ onWaiting: showConnecting });
-        if (session) acceptSession(session);
-        else showAuthScreen(false, takeAuthNotice());
+        const session = await restoreAuthSessionWithRetry({ onWaiting: shellShown ? () => {} : showConnecting });
+        if (session) {
+            acceptSession(session);
+            return;
+        }
+        const { code, reason } = lastSessionRejection();
+        // No cookie and no note: simply not signed in here, nothing to record.
+        if (hint || code !== "no_session") {
+            reportSignInShown({ reason: code === "no_session" ? "saved_session_missing" : "session_rejected_on_open", detail: reason, kept: hint?.kept });
+        }
+        clearSessionHint();
+        shellUserId = "";
+        showAuthScreen(false, takeAuthNotice() || (hint ? "Your session ended. Please sign in again." : ""));
     } catch (error) {
+        // Not a refused session (those resolve to null), so the note is kept for the next open.
+        reportSignInShown({ reason: "restore_failed", kept: hint?.kept });
+        shellUserId = "";
         showAuthScreen(false, error.message || "Your saved session could not be restored.");
     }
+}
+
+/** The app's screens from the saved note, before the session is back; data loads wait for it. */
+function showSavedShell(hint) {
+    startWorkspace(hint.userId);
+    shellUserId = hint.userId;
+    state.gym.name = hint.gym.name;
+    state.gym.id = hint.gym.id;
+    state.gym.isDemo = hint.gym.is_demo === true;
+    state.gym.role = hint.gym.role || "owner";
+    applyGymPreferences(hint.gym);
+    document.querySelector("#auth-screen").hidden = true;
+    document.querySelector("#app-shell").hidden = false;
+    document.querySelector(".mobile-bottom-nav").hidden = false;
+    render();
 }
 
 restoreSessionOnLoad();

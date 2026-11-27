@@ -1,13 +1,15 @@
 import * as authService from "../services/authService.js";
 import { clearRefreshCookie, publicSession, readRefreshCookie, readRememberCookie, setRefreshCookie } from "../middleware/sessionCookie.js";
 import { logger } from "../config/logger.js";
-import { captureException } from "../config/monitoring.js";
+import { addBreadcrumb, captureException } from "../config/monitoring.js";
 
 // Login and refresh put the refresh token in an HttpOnly cookie and return only the access token.
 // Login decides whether the cookie outlives the browser session; every later refresh keeps that.
+// persistent tells the page whether this browser chose "Keep me signed in", so it keeps its
+// note of the signed-in gym (never a token) for as long as the cookie lasts.
 function sendSession(request, response, session, { persistent = readRememberCookie(request) } = {}) {
     if (session.refresh_token) setRefreshCookie(request, response, session.refresh_token, { persistent });
-    response.json({ status: "success", data: publicSession(session) });
+    response.json({ status: "success", data: { ...publicSession(session), persistent } });
 }
 
 /** Builds the auth handlers around a service, so tests can supply a fake Supabase service. */
@@ -22,8 +24,15 @@ export function createAuthHandlers(service = authService) {
         service.refresh(request.refreshToken)
             .then((session) => sendSession(request, response, session))
             .catch((error) => {
-                // A rejected refresh token will never work again, so stop the browser sending it.
-                if (error?.status === 401) clearRefreshCookie(request, response);
+                if (error?.status === 401) {
+                    // A rejected refresh token will never work again, so stop the browser sending it.
+                    clearRefreshCookie(request, response);
+                    logger.warn({ reason: error.reason || "rejected" }, "Supabase rejected a refresh token; the browser must sign in again.");
+                    addBreadcrumb({ category: "auth", message: "refresh token rejected", data: { reason: error.reason || "rejected" } });
+                } else if (error?.rotatedRefreshToken) {
+                    // Supabase gave a new refresh token but the rest failed: keep the new one.
+                    setRefreshCookie(request, response, error.rotatedRefreshToken, { persistent: readRememberCookie(request) });
+                }
                 next(error);
             });
     }
@@ -112,6 +121,9 @@ export function authErrorHandler(error, _request, response, _next) {
     }
     response.status(status).json({
         status: "error",
-        message: status === 500 ? "The authentication request could not be completed." : error.message
+        message: status === 500 ? "The authentication request could not be completed." : error.message,
+        // session_rejected and its reason, so the page can record why it went to Sign in.
+        ...(status !== 500 && typeof error.code === "string" ? { code: error.code } : {}),
+        ...(status !== 500 && typeof error.reason === "string" ? { reason: error.reason } : {})
     });
 }

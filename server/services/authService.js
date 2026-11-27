@@ -3,9 +3,10 @@ import { sessionPreferences } from "./gymSettingsService.js";
 import { loadGymMembership } from "../middleware/requireAuth.js";
 
 export class AuthServiceError extends Error {
-    constructor(status, message) {
+    constructor(status, message, extra = {}) {
         super(message);
         this.status = status;
+        Object.assign(this, extra);
     }
 }
 
@@ -70,9 +71,26 @@ function signInFailure(result) {
     throw new AuthServiceError(401, "Email or password is incorrect.");
 }
 
+// Supabase's own word for why a refresh token was refused (e.g. refresh_token_already_used,
+// session_expired), as a short code with no token or personal data in it.
+function rejectionReason(error) {
+    const code = errorCode(error).toLowerCase();
+    if (/^[a-z_]{1,60}$/.test(code) && code !== "invalid_grant") return code;
+    const text = errorText(error).toLowerCase();
+    if (/already used/.test(text)) return "refresh_token_already_used";
+    if (/not found/.test(text)) return "refresh_token_not_found";
+    if (/expired/.test(text)) return "session_expired";
+    return code === "invalid_grant" ? "invalid_grant" : "rejected";
+}
+
+// Only Supabase refusing the token (400/401/403/404) ends the session. Its own outage (5xx) or an
+// odd answer is temporary: the browser keeps its cookie and tries again.
 function refreshFailure(result) {
     if (result.status === 429) throw new AuthServiceError(429, "Too many sign-in attempts. Please wait 15 minutes and try again.");
-    throw new AuthServiceError(401, "Your session has expired. Sign in again.");
+    if ([400, 401, 403, 404].includes(result.status)) {
+        throw new AuthServiceError(401, "Your session has expired. Sign in again.", { code: "session_rejected", reason: rejectionReason(result.error) });
+    }
+    throw new AuthServiceError(503, "Authentication service is unavailable.");
 }
 
 export async function login({ email, password }, client = supabaseClient) {
@@ -95,7 +113,15 @@ export async function refresh(refreshToken, client = supabaseClient) {
     const result = await authRequest("token?grant_type=refresh_token", { refresh_token: refreshToken });
     if (result.error || !result.data?.access_token || !result.data?.user) refreshFailure(result);
     const data = result.data;
-    const gym = await getGym(data.user.id, client);
+    let gym;
+    try {
+        gym = await getGym(data.user.id, client);
+    } catch (error) {
+        // Supabase has already replaced the refresh token and the old one soon stops working, so
+        // the new one must still reach the browser's cookie even though this refresh fails.
+        error.rotatedRefreshToken = data.refresh_token;
+        throw error;
+    }
     return {
         access_token: data.access_token,
         refresh_token: data.refresh_token,

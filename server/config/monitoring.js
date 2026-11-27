@@ -116,6 +116,29 @@ export function captureClientError({ message, stack, source, view, version }) {
     });
 }
 
+/** A breadcrumb on the current request's Sentry scope (scrubbed like every other breadcrumb). */
+export function addBreadcrumb({ category, message, data, level = "info" }) {
+    sentry?.addBreadcrumb({ category, message, level, ...(data ? { data } : {}) });
+}
+
+/**
+ * The app sent someone to the sign-in screen (relayed by POST /api/client-errors/sign-in), with
+ * why: a breadcrumb, then an info event so it can be found by its signin_reason tag. Only fixed
+ * codes are sent, never who it was.
+ */
+export function captureSignInShown({ reason, detail, kept, version }) {
+    if (!sentry) return;
+    const data = { reason, ...(detail ? { detail } : {}), ...(kept ? { kept } : {}) };
+    sentry.addBreadcrumb({ category: "auth", message: `sent to sign-in: ${reason}`, level: "info", data });
+    sentry.captureEvent({
+        level: "info",
+        platform: "javascript",
+        message: `Sent to the sign-in screen: ${reason}`,
+        tags: { side: "frontend", signin_reason: reason, ...(detail ? { signin_detail: detail } : {}), ...(kept ? { signin_kept: kept } : {}) },
+        ...(version ? { release: `gympulse-web@${version}` } : {})
+    });
+}
+
 export async function flushMonitoring(timeout = 2000) {
     if (sentry) await sentry.flush(timeout);
 }

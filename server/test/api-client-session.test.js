@@ -103,7 +103,7 @@ test("a rejected refresh (revoked, expired, signed out elsewhere) shows the sign
 
     // The same from a timed refresh: only a 401 reaches the unauthorized handler.
     setAuthSession({ access_token: "doomed", expires_in: 3600 });
-    serve(jsonResponse(401, { message: "Invalid Refresh Token" }), () => jsonResponse(401, { message: "Expired" }));
+    serve(jsonResponse(401, { status: "error", code: "session_rejected", message: "Invalid Refresh Token" }), () => jsonResponse(401, { status: "error", message: "Expired" }));
     await assert.rejects(apiClient.get("/api/members"), /Invalid Refresh Token/);
     assert.equal(signedOut, 1);
 });
@@ -117,7 +117,7 @@ test("the retry gives up only after maxAttempts, and tells the difference betwee
     } catch (error) {
         assert.equal(isSessionRetryable(error), true);
     }
-    serve(jsonResponse(401, {}));
+    serve(jsonResponse(401, { status: "error", code: "no_session", message: "No saved session." }));
     assert.equal(await restoreAuthSession(), null);
 });
 

@@ -41,45 +41,77 @@ function isAuthEndpoint(path) {
 
 // status 401: the saved session is gone (revoked, expired, signed out). Anything else (0 = no
 // network, 5xx = the server is down or still waking up) is temporary, and never signs out.
+// code/reason: the server's word for why (no_session, or session_rejected and Supabase's reason).
 class SessionError extends Error {
-    constructor(message, status) {
+    constructor(message, status, { code = "", reason = "" } = {}) {
         super(message);
         this.status = status;
+        this.code = code;
+        this.reason = reason;
     }
 }
+
+// Why the last refresh was refused, for the sign-in screen's report ({ code, reason }).
+let lastRejection = { code: "", reason: "" };
+export function lastSessionRejection() {
+    return { ...lastRejection };
+}
+
+const SHORT_CODE = /^[a-z_]{1,60}$/;
 
 /** True for a refresh failure worth retrying: the session itself may still be fine. */
 export function isSessionRetryable(error) {
     return error instanceof SessionError && error.status !== 401;
 }
 
-const REFRESH_TIMEOUT_MS = 60000;
+// Long, because giving up early is what loses a session: a sleeping server (Render's free plan
+// takes up to a minute to wake) can still swap the refresh token after the page stopped
+// listening, and the old one is then refused. Better to wait for the answer.
+const REFRESH_TIMEOUT_MS = 120000;
 // Between retries while the server wakes up or the connection is down.
 export const RESTORE_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
+// One refresh at a time across every tab and the installed app (they share the cookie): a
+// second one waits, then sends the token the first one just received.
+const REFRESH_LOCK = "gympulse-auth-refresh";
 
-// Exchanges the refresh cookie for a new access token. Concurrent callers share one request.
-async function refreshSession() {
-    if (refreshPromise) return refreshPromise;
-    refreshPromise = (async () => {
-        let response;
-        try {
-            response = await fetch(new URL("/api/auth/refresh", `${API_BASE_URL.replace(/\/$/, "")}/`), {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                ...(typeof AbortSignal?.timeout === "function" ? { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) } : {})
-            });
-        } catch {
-            throw new SessionError("Gymffeine could not reach the server to restore your session.", 0);
-        }
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload?.data?.access_token) {
-            if (response.status === 401 || response.ok) clearAuthSession();
-            throw new SessionError(payload?.message || "Your session has expired. Sign in again.", response.ok ? 401 : response.status);
-        }
+async function requestNewSession() {
+    let response;
+    try {
+        response = await fetch(new URL("/api/auth/refresh", `${API_BASE_URL.replace(/\/$/, "")}/`), {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            ...(typeof AbortSignal?.timeout === "function" ? { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) } : {})
+        });
+    } catch {
+        throw new SessionError("Gymffeine could not reach the server to restore your session.", 0);
+    }
+    const payload = await response.json().catch(() => null);
+    if (response.ok && payload?.data?.access_token) {
         setAuthSession(payload.data);
         return payload.data;
-    })();
+    }
+    // Only our server saying 401 ends the session. A 401 or 200 without our JSON (a proxy, a
+    // captive Wi-Fi page, a server still waking up) is treated like no network: try again.
+    if (response.status === 401 && payload?.status === "error") {
+        clearAuthSession();
+        lastRejection = {
+            code: SHORT_CODE.test(payload.code || "") ? payload.code : "",
+            reason: SHORT_CODE.test(payload.reason || "") ? payload.reason : ""
+        };
+        throw new SessionError(payload.message || "Your session has expired. Sign in again.", 401, lastRejection);
+    }
+    const status = response.ok || response.status === 401 ? 502 : response.status;
+    throw new SessionError(payload?.message || "Gymffeine could not restore your session yet.", status);
+}
+
+// Exchanges the refresh cookie for a new access token. Callers in this page share one request.
+async function refreshSession() {
+    if (refreshPromise) return refreshPromise;
+    const locks = globalThis.navigator?.locks;
+    refreshPromise = typeof locks?.request === "function"
+        ? locks.request(REFRESH_LOCK, requestNewSession)
+        : requestNewSession();
     try {
         return await refreshPromise;
     } finally {
@@ -93,7 +125,7 @@ function scheduleRefresh(delayMs) {
         refreshSession().catch((error) => {
             // Only a rejected session signs out; an outage tries again shortly.
             if (isSessionRetryable(error)) scheduleRefresh(30000);
-            else unauthorizedHandler();
+            else unauthorizedHandler("session_rejected_in_background");
         });
     }, delayMs);
     refreshTimer.unref?.();
@@ -134,6 +166,7 @@ export function clearAuthSession() {
  */
 export async function restoreAuthSession() {
     removeLegacyRefreshToken();
+    lastRejection = { code: "", reason: "" };
     try {
         return await refreshSession();
     } catch (error) {
@@ -142,28 +175,49 @@ export async function restoreAuthSession() {
     }
 }
 
+// While the session is being restored on app open, API requests wait for it instead of going
+// out without a token (the app's screens can be drawn from the saved note meanwhile).
+let sessionRestoring = null;
+
 /**
  * Restores the session on app open, waiting out a sleeping server or a dropped connection:
  * onWaiting(attempt, error) is called before each retry (show "Connecting…"). Resolves to the
  * session, or null when there is no saved session. Only gives up after maxAttempts.
+ * After SLOW_MS the page shows "Waking up the server…" until it is done.
  */
-export async function restoreAuthSessionWithRetry({
+export function restoreAuthSessionWithRetry({
     onWaiting = () => {},
     delays = RESTORE_RETRY_DELAYS_MS,
     maxAttempts = Infinity,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 } = {}) {
-    for (let attempt = 1; ; attempt += 1) {
-        try {
-            return await restoreAuthSession();
-        } catch (error) {
-            if (!isSessionRetryable(error) || attempt >= maxAttempts) throw error;
-            onWaiting(attempt, error);
-            await sleep(delays[Math.min(attempt - 1, delays.length - 1)]);
+    let slow = false;
+    const slowTimer = setTimeout(() => { slow = true; markSlow(1); }, SLOW_MS);
+    slowTimer.unref?.();
+    const restoring = (async () => {
+        for (let attempt = 1; ; attempt += 1) {
+            try {
+                return await restoreAuthSession();
+            } catch (error) {
+                if (!isSessionRetryable(error) || attempt >= maxAttempts) throw error;
+                onWaiting(attempt, error);
+                await sleep(delays[Math.min(attempt - 1, delays.length - 1)]);
+            }
         }
-    }
+    })();
+    const done = restoring.finally(() => {
+        clearTimeout(slowTimer);
+        if (slow) markSlow(-1);
+        if (sessionRestoring === done) sessionRestoring = null;
+    });
+    sessionRestoring = done;
+    return done;
 }
 
+/**
+ * handler(reason): called when Supabase refused the session while the app was in use, with
+ * "session_rejected_in_use" (a request's refresh) or "session_rejected_in_background" (the timer).
+ */
 export function setUnauthorizedHandler(handler) {
     unauthorizedHandler = typeof handler === "function" ? handler : () => {};
 }
@@ -177,6 +231,13 @@ function markSlow(delta) {
     globalThis.document?.documentElement?.toggleAttribute?.("data-server-slow", slowRequests > 0);
 }
 
+// Sign-in, refresh, sign-out and error reports never wait for a restore.
+function waitsForRestore(url) {
+    return url.origin === new URL(API_BASE_URL).origin
+        && !url.pathname.startsWith("/api/auth/")
+        && !url.pathname.startsWith("/api/client-errors");
+}
+
 export const apiClient = {
     async request(path, { method = "GET", body, params = {}, headers = {}, timeoutMs = 15000, responseType = "json" } = {}) {
         const url = new URL(path, `${API_BASE_URL.replace(/\/$/, "")}/`);
@@ -184,6 +245,7 @@ export const apiClient = {
             if (value === undefined || value === null || value === "") continue;
             url.searchParams.set(key, String(value));
         }
+        if (sessionRestoring && waitsForRestore(url)) await sessionRestoring.catch(() => null);
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -220,7 +282,7 @@ export const apiClient = {
                     // request simply fails this time, and the session is still there for the next.
                     if (!isSessionRetryable(error)) {
                         clearAuthSession();
-                        unauthorizedHandler();
+                        unauthorizedHandler("session_rejected_in_use");
                     }
                     throw error;
                 }

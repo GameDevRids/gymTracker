@@ -1,6 +1,6 @@
 import express from "express";
 import { z } from "zod";
-import { captureClientError } from "../config/monitoring.js";
+import { captureClientError, captureSignInShown } from "../config/monitoring.js";
 import { createLimit } from "../middleware/authRateLimit.js";
 
 // Errors from the app in the browser, passed on to Sentry (the page may only talk to its own
@@ -14,9 +14,33 @@ const reportSchema = z.object({
     version: z.string().max(40).regex(/^[\w.+-]*$/).optional()
 }).strict();
 
-export function createClientErrorsRouter({ capture = captureClientError } = {}) {
+// Why the app showed the sign-in screen to someone it had signed in (assets/js/main.js).
+export const SIGN_IN_REASONS = [
+    "signed_out",
+    "session_rejected_on_open",
+    "saved_session_missing",
+    "session_rejected_in_use",
+    "session_rejected_in_background",
+    "restore_failed"
+];
+// Only fixed codes: the reason, Supabase's code for a refused token, and where the app kept its
+// note of the session ("local" = Keep me signed in, "session" = not ticked).
+const signInSchema = z.object({
+    reason: z.enum(SIGN_IN_REASONS),
+    detail: z.string().max(60).regex(/^[a-z_]*$/).optional(),
+    kept: z.enum(["local", "session", "none"]).optional(),
+    version: z.string().max(40).regex(/^[\w.+-]*$/).optional()
+}).strict();
+
+export function createClientErrorsRouter({ capture = captureClientError, captureSignIn = captureSignInShown } = {}) {
     const router = express.Router();
-    router.post("/", createLimit(30, "Too many error reports."), (request, response) => {
+    const limit = createLimit(30, "Too many error reports.");
+    router.post("/sign-in", limit, (request, response) => {
+        const parsed = signInSchema.safeParse(request.body);
+        if (parsed.success) captureSignIn(parsed.data);
+        response.status(204).end();
+    });
+    router.post("/", limit, (request, response) => {
         const parsed = reportSchema.safeParse(request.body);
         if (parsed.success) capture(parsed.data);
         // Always the same short answer: the page does not wait on, or learn anything from, it.

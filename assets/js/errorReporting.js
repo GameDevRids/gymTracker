@@ -42,6 +42,31 @@ export function reportError(error, source = "") {
     });
 }
 
+/**
+ * Records why the app sent someone to the sign-in screen (Sentry, through the server): reason
+ * is one of the server's SIGN_IN_REASONS, detail Supabase's code for a refused token, kept
+ * where the session note was ("local" = Keep me signed in). Fixed codes only, never who.
+ */
+export function reportSignInShown({ reason, detail = "", kept = "none" } = {}) {
+    try {
+        fetch("/api/client-errors/sign-in", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reason,
+                ...(/^[a-z_]{1,60}$/.test(detail) ? { detail } : {}),
+                kept: ["local", "session"].includes(kept) ? kept : "none",
+                version: APP_VERSION
+            }),
+            // Sent even when the page reloads straight after.
+            keepalive: true,
+            credentials: "same-origin"
+        }).catch(() => {});
+    } catch {
+        // Reporting must never cause another error.
+    }
+}
+
 export function startErrorReporting({ view } = {}) {
     if (typeof view === "function") currentView = view;
     window.addEventListener("error", (event) => {

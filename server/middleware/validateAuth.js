@@ -26,10 +26,10 @@ export function validateCredentials(request, response, next) {
 // The refresh token comes only from the HttpOnly cookie, never from the request body.
 export function validateRefreshToken(request, response, next) {
     const token = readRefreshCookie(request);
-    if (!token) return response.status(401).json({ status: "error", message: "No saved session. Sign in again." });
+    if (!token) return response.status(401).json({ status: "error", code: "no_session", message: "No saved session. Sign in again." });
     if (token.length < 20 || token.length > 4096) {
         clearRefreshCookie(request, response);
-        return response.status(401).json({ status: "error", message: "Your session has expired. Sign in again." });
+        return response.status(401).json({ status: "error", code: "session_rejected", reason: "malformed_cookie", message: "Your session has expired. Sign in again." });
     }
     request.refreshToken = token;
     next();
