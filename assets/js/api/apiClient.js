@@ -140,6 +140,18 @@ export function setAuthSession(session) {
         sessionExpiresAt = Date.now() + session.expires_in * 1000;
         scheduleRefresh(Math.max(1000, (session.expires_in - 60) * 1000));
     }
+    sessionListener(accessToken && sessionExpiresAt ? { accessToken, expiresAt: sessionExpiresAt } : null);
+}
+
+let sessionListener = () => {};
+/** listener({ accessToken, expiresAt }) on every new token, listener(null) when it is cleared. */
+export function onSessionChange(listener) {
+    sessionListener = typeof listener === "function" ? listener : () => {};
+}
+
+/** When the current access token runs out (ms since 1970), or 0 without one. */
+export function sessionExpiry() {
+    return accessToken ? sessionExpiresAt : 0;
 }
 
 /**
@@ -158,6 +170,7 @@ export function clearAuthSession() {
     sessionExpiresAt = 0;
     clearTimeout(refreshTimer);
     removeLegacyRefreshToken();
+    sessionListener(null);
 }
 
 /**

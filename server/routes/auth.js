@@ -9,7 +9,7 @@ import {
     validateRefreshToken,
     validateResetRequest
 } from "../middleware/validateAuth.js";
-import { requireSameOrigin } from "../middleware/sessionCookie.js";
+import { readRefreshCookie, readRememberCookie, requireSameOrigin } from "../middleware/sessionCookie.js";
 import { createLimit } from "../middleware/authRateLimit.js";
 
 /** Builds the auth router; tests pass a fake service instead of the Supabase one. */
@@ -25,6 +25,12 @@ export function createAuthRouter(service) {
     router.post("/login", requireSameOrigin, validateCredentials, postLogin);
     router.post("/refresh", requireSameOrigin, validateRefreshToken, postRefresh);
     router.post("/logout", requireSameOrigin, postLogout);
+    // For the #auth-check page: whether this browser still has the HttpOnly cookies (yes or no
+    // only, never their values), so a phone that lost them can be told apart from a refused session.
+    router.get("/session-check", requireSameOrigin, (request, response) => {
+        response.set("Cache-Control", "no-store");
+        response.json({ status: "success", data: { refresh_cookie: Boolean(readRefreshCookie(request)), remember_cookie: readRememberCookie(request) } });
+    });
     router.post("/gym", requireAuth({ allowNoGym: true }), validateGymName, postCreateGym);
     router.post("/forgot-password", requireSameOrigin, forgotLimit, validateResetRequest, postForgotPassword);
     router.post("/reset-password", requireSameOrigin, passwordLimit, validatePasswordReset, postResetPassword);

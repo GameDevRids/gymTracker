@@ -19,3 +19,6 @@ jobs:
                   cache-dependency-path: server/package-lock.json
             - run: npm ci
             - run: npm test
+            # Browser test: Keep me signed in survives closing and reopening the app.
+            - run: npx playwright install --with-deps chromium
+            - run: npm run test:e2e

@@ -32,7 +32,7 @@ import { fetchActivePlans } from "./api/plansApi.js";
 import { handleImportAction, handleImportChange, handleImportFile, openMemberImport } from "./modules/memberImportUi.js";
 import { createMemberPlanAssignment, fetchMemberMembershipHistory } from "./api/membershipsApi.js";
 import { createPayment, fetchMemberPayments } from "./api/paymentsApi.js";
-import { apiClient, clearAuthSession, ensureFreshSession, lastSessionRejection, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
+import { apiClient, clearAuthSession, ensureFreshSession, lastSessionRejection, onSessionChange, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
 import { markReminderSent, reminderBlocker, reminderKey, renderExpiring } from "./modules/expiring.js";
 import { renderOperationsPage, drawAnalyticsCharts, renderFollowups, retentionRows } from "./modules/operations.js";
 import { DEFAULT_VIEW, renewalsBadgeCount, resolveTab, resolveView } from "./navigation.js";
@@ -62,7 +62,8 @@ import { readUiPreferences, saveUiPreferences } from "./storage.js";
 import { bindAuthPasswordLinks, checkAccountBeforeApp, downloadGymWorkbook, handleAuthPasswordSubmit, handleTermsSubmit, openDeleteGymDialog, reportProblemUrl, setAccountEmail, startPasswordResetIfLinked, submitChangePassword, submitDeleteGym } from "./modules/account.js";
 import { APP_VERSION } from "./version.js";
 import { reportSignInShown, startErrorReporting } from "./errorReporting.js";
-import { clearSessionHint, readSessionHint, saveSessionHint } from "./sessionHint.js";
+import { clearSessionHint, readSessionHint, saveLastSignIn, saveSessionHint, saveSessionToken, savedSession } from "./sessionHint.js";
+import { watchAuthCheck } from "./modules/authCheck.js";
 import { handleRenewSubmit, openRenewSheet } from "./modules/renewSheet.js";
 import { handleHoldAction, handleHoldSubmit, loadMemberHolds } from "./modules/holds.js";
 import { STATUS_LABELS } from "./memberStatus.js";
@@ -1975,7 +1976,7 @@ document.addEventListener("submit", handleSubmit);
  * "keep me signed in" cookies, then this page forgets its token and reloads to the sign-in screen.
  */
 async function signOut() {
-    reportSignInShown({ reason: "signed_out", kept: readSessionHint()?.kept });
+    recordSignIn({ reason: "signed_out" });
     clearSessionHint();
     try {
         await apiClient.post("/api/auth/logout", {});
@@ -2197,6 +2198,9 @@ async function registerServiceWorker() {
 
 startErrorReporting({ view: () => currentView });
 watchDialogAutofill();
+watchAuthCheck();
+// Every new access token (sign-in, refresh) is kept in the saved note; cleared with the session.
+onSessionChange(saveSessionToken);
 bindAuthPasswordLinks();
 registerServiceWorker();
 // The camera is released whenever the app is hidden, and comes back on the Check-in screen.
@@ -2211,7 +2215,7 @@ document.addEventListener("visibilitychange", () => {
 });
 // Supabase refused the session while the app was open (never a network error or a sleeping server).
 setUnauthorizedHandler((reason = "session_rejected_in_use") => {
-    reportSignInShown({ reason, detail: lastSessionRejection().reason, kept: readSessionHint()?.kept });
+    recordSignIn({ reason, detail: lastSessionRejection().reason });
     clearSessionHint();
     clearAuthSession();
     activeSession = null;
@@ -2231,13 +2235,27 @@ function showConnecting(attempt) {
         : "Restoring your session.";
 }
 
+/** Records why the app sent this device to Sign in: in Sentry, and on this device for #auth-check. */
+function recordSignIn({ reason, detail = "", kept = readSessionHint()?.kept }) {
+    reportSignInShown({ reason, detail, kept });
+    saveLastSignIn({ reason, detail });
+}
+
 async function restoreSessionOnLoad() {
     // A reset link from the email opens the new-password form, not a saved session.
     if (startPasswordResetIfLinked()) return;
+    const hint = readSessionHint();
+    // Reopened while the saved access token is still good: start signed in at once, with no
+    // refresh, so no new refresh cookie has to be saved (a phone can lose that write when it
+    // closes the app, and the spent cookie left behind would end the session).
+    const saved = savedSession(hint);
+    if (saved) {
+        acceptSession(saved);
+        return;
+    }
     // Signed in on this device before: the app's screens straight away, from the saved note,
     // with "Waking up the server…" while the session restores. Otherwise "Connecting…" from the
     // start, so a slow (cold) server never shows the sign-in form to someone still signed in.
-    const hint = readSessionHint();
     let shellShown = false;
     if (hint) {
         try {
@@ -2259,14 +2277,14 @@ async function restoreSessionOnLoad() {
         const { code, reason } = lastSessionRejection();
         // No cookie and no note: simply not signed in here, nothing to record.
         if (hint || code !== "no_session") {
-            reportSignInShown({ reason: code === "no_session" ? "saved_session_missing" : "session_rejected_on_open", detail: reason, kept: hint?.kept });
+            recordSignIn({ reason: code === "no_session" ? "saved_session_missing" : "session_rejected_on_open", detail: reason, kept: hint?.kept });
         }
         clearSessionHint();
         shellUserId = "";
         showAuthScreen(false, takeAuthNotice() || (hint ? "Your session ended. Please sign in again." : ""));
     } catch (error) {
         // Not a refused session (those resolve to null), so the note is kept for the next open.
-        reportSignInShown({ reason: "restore_failed", kept: hint?.kept });
+        recordSignIn({ reason: "restore_failed", kept: hint?.kept });
         shellUserId = "";
         showAuthScreen(false, error.message || "Your saved session could not be restored.");
     }

@@ -12,7 +12,8 @@
     "check:member-names": "node scripts/find-invalid-member-names.js",
     "sweep:photos": "node scripts/sweep-orphan-photos.js",
     "check:frontend": "eslint --no-eslintrc --config .eslintrc.json ../assets/js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:e2e": "node --test e2e/stay-signed-in.e2e.js"
   },
   "engines": {
     "node": ">=18.17"
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
-    "eslint": "^8.57.1"
+    "eslint": "^8.57.1",
+    "playwright": "^1.65.1"
   }
 }

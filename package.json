@@ -3,7 +3,8 @@
   "scripts": {
     "build": "npm --prefix server install",
     "start": "npm --prefix server start",
-    "test": "npm --prefix server test"
+    "test": "npm --prefix server test",
+    "test:e2e": "npm --prefix server run test:e2e"
   },
   "devDependencies": {
     "eslint": "^10.14.0"

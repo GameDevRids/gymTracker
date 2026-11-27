@@ -15,7 +15,8 @@ import {
     setAuthSession,
     setUnauthorizedHandler
 } from "../../assets/js/api/apiClient.js";
-import { clearSessionHint, readSessionHint, saveSessionHint } from "../../assets/js/sessionHint.js";
+import { clearSessionHint, readLastSignIn, readSessionHint, saveLastSignIn, saveSessionHint, saveSessionToken, savedSession } from "../../assets/js/sessionHint.js";
+import { authCheckLines } from "../../assets/js/modules/authCheck.js";
 import { refresh } from "../services/authService.js";
 import { createAuthRouter } from "../routes/auth.js";
 import { createClientErrorsRouter } from "../routes/clientErrors.js";
@@ -169,18 +170,76 @@ function fakeStorage() {
 }
 const fakeStorages = () => ({ local: fakeStorage(), session: fakeStorage() });
 
-test("the saved note follows Keep me signed in and holds no token or email", () => {
+const ACCESS = "access-token-value-0000000001";
+
+test("the saved note follows Keep me signed in: localStorage when ticked, sessionStorage when not", () => {
     const storage = fakeStorages();
-    const session = { access_token: "secret-access", user: { id: "u1", email: "owner@example.test" }, gym: { id: "g1", name: "Gym A", role: "owner", language: "hi" } };
-    saveSessionHint({ ...session, persistent: true }, storage);
-    assert.equal(readSessionHint(storage).kept, "local");
-    const stored = [...storage.local.values.values()].join("");
-    assert.doesNotMatch(stored, /secret-access|owner@example/);
-    assert.equal(readSessionHint(storage).gym.name, "Gym A");
+    const session = { access_token: ACCESS, expires_in: 3600, user: { id: "u1", email: "owner@example.test" }, gym: { id: "g1", name: "Gym A", role: "owner", language: "hi" } };
+    saveSessionHint({ ...session, persistent: true }, storage, 1000);
+    const hint = readSessionHint(storage);
+    assert.deepEqual([hint.kept, hint.remember, hint.gym.name, hint.accessToken, hint.expiresAt], ["local", true, "Gym A", ACCESS, 1000 + 3600 * 1000]);
+    assert.equal(storage.session.values.size, 0);
 
     saveSessionHint({ ...session, persistent: false }, storage);
-    assert.equal(readSessionHint(storage).kept, "session");
+    assert.deepEqual([readSessionHint(storage).kept, readSessionHint(storage).remember], ["session", false]);
     assert.equal(storage.local.values.size, 0, "unticked: nothing left in localStorage");
+});
+
+test("the note never holds the refresh token or the email", () => {
+    const storage = fakeStorages();
+    saveSessionHint({ access_token: ACCESS, refresh_token: "refresh-token-value-000000001", expires_in: 3600, user: { id: "u1", email: "owner@example.test" }, gym: { id: "g1", name: "Gym A" } }, storage);
+    assert.doesNotMatch([...storage.local.values.values()].join(""), /refresh-token-value|owner@example/);
+});
+
+test("reopening uses the saved access token only while it has more than 2 minutes left", () => {
+    const hint = { userId: "u1", gym: { id: "g1", name: "Gym A" }, remember: true, accessToken: ACCESS, expiresAt: 10 * 60 * 1000 };
+    assert.deepEqual(savedSession(hint, 0), { access_token: ACCESS, expires_in: 600, user: { id: "u1" }, gym: hint.gym, persistent: true });
+    assert.equal(savedSession(hint, 8 * 60 * 1000 + 1), null, "nearly expired: restore from the cookie instead");
+    assert.equal(savedSession({ ...hint, accessToken: undefined }, 0), null);
+    assert.equal(savedSession(null, 0), null);
+});
+
+test("a refreshed token replaces the saved one where the note is, and clearing the session drops it", () => {
+    const storage = fakeStorages();
+    saveSessionHint({ access_token: ACCESS, expires_in: 3600, user: { id: "u1" }, gym: { id: "g1", name: "Gym A" }, persistent: false }, storage);
+    saveSessionToken({ accessToken: "access-token-value-0000000002", expiresAt: 5 }, storage);
+    assert.deepEqual([readSessionHint(storage).kept, readSessionHint(storage).accessToken], ["session", "access-token-value-0000000002"]);
+    saveSessionToken(null, storage);
+    assert.equal(readSessionHint(storage).accessToken, undefined);
+    assert.equal(readSessionHint(storage).gym.name, "Gym A", "the rest of the note stays");
+});
+
+test("the API client reports every new token and the cleared session", async () => {
+    const seen = [];
+    const { onSessionChange } = await import("../../assets/js/api/apiClient.js");
+    onSessionChange((token) => seen.push(token && token.accessToken));
+    setAuthSession({ access_token: ACCESS, expires_in: 3600 });
+    clearAuthSession();
+    onSessionChange(() => {});
+    assert.deepEqual(seen, [ACCESS, null]);
+});
+
+test("#auth-check says where the session is, whether remember is on, when it expires and why Sign in was last shown", () => {
+    const storage = fakeStorages();
+    saveLastSignIn({ reason: "session_rejected_on_open", detail: "refresh_token_already_used" }, storage, Date.UTC(2026, 10, 27, 6, 0));
+    const lines = Object.fromEntries(authCheckLines({
+        hint: { kept: "local", remember: true, userId: "u1", gym: { id: "g1", name: "Gym A" }, accessToken: ACCESS, expiresAt: 3_600_000 },
+        lastSignIn: readLastSignIn(storage),
+        expiry: 3_600_000,
+        cookies: { refresh_cookie: true, remember_cookie: true },
+        cacheName: "gympulse-shell-v37",
+        now: 0
+    }));
+    assert.match(lines["Saved session"], /localStorage/);
+    assert.equal(lines["Keep me signed in"], "On.");
+    assert.match(lines["Sign-in cookie"], /Present, and kept for 60 days/);
+    assert.match(lines["Session expires"], /in 60 minutes/);
+    assert.match(lines["Last sent to Sign in"], /Supabase refused the saved session.*already been used/);
+    assert.equal(JSON.stringify(lines).includes(ACCESS), false, "never the token");
+
+    const none = Object.fromEntries(authCheckLines({ hint: null, lastSignIn: null, expiry: 0, cookies: { refresh_cookie: false, remember_cookie: false }, now: 0 }));
+    assert.equal(none["Saved session"], "None found on this device.");
+    assert.match(none["Sign-in cookie"], /^Missing/);
 });
 
 // ---------- Server: only Supabase refusing the token ends the session ----------
@@ -246,6 +305,14 @@ test("a refused refresh answers 401 with code and reason, clears the cookie; suc
     delete behaviour.refreshError;
     const ok = await postRefresh();
     assert.equal((await ok.json()).data.persistent, true);
+});
+
+test("GET /api/auth/session-check says only whether the cookies are there", async () => {
+    const check = (cookie) => originalFetch(`${baseUrl}/api/auth/session-check`, { headers: cookie ? { Cookie: cookie } : {} }).then((response) => response.json());
+    assert.deepEqual((await check("gympulse_refresh=old-refresh-token-value-00000; gympulse_remember=1")).data, { refresh_cookie: true, remember_cookie: true });
+    const none = await check("");
+    assert.deepEqual(none.data, { refresh_cookie: false, remember_cookie: false });
+    assert.doesNotMatch(JSON.stringify(none), /old-refresh-token/);
 });
 
 test("the API answers 503, not 401, when Supabase cannot check the token", async () => {

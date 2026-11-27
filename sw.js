@@ -1,4 +1,4 @@
-const CACHE_NAME = "gympulse-shell-v36";
+const CACHE_NAME = "gympulse-shell-v37";
 const APP_SHELL = [
     "/",
     "/index.html",
@@ -42,6 +42,7 @@ const APP_SHELL = [
     "/assets/js/modules/renewSheet.js",
     "/assets/js/modules/setupChecklist.js",
     "/assets/js/modules/account.js",
+    "/assets/js/modules/authCheck.js",
     "/assets/js/i18n.js",
     "/assets/js/api/apiClient.js",
     "/assets/js/api/membersApi.js",

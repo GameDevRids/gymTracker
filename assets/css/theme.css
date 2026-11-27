@@ -623,3 +623,11 @@ p.attention-clear.is-all { margin: 0 0 15px; padding: 12px 16px; border: 1px sol
     .members-table th, .members-table td { padding-right: 9px; padding-left: 9px; }
     .members-table td[data-label="Member"] { min-width: 150px; }
 }
+
+/* #auth-check: the hidden sign-in check page (assets/js/modules/authCheck.js). */
+.auth-check-page { position: fixed; inset: 0; z-index: 200; overflow: auto; padding: 24px 20px 40px; background: var(--surface, #fff); color: inherit; }
+.auth-check-page h1 { margin: 0 0 16px; font-size: 22px; }
+.auth-check-page dl { display: grid; gap: 4px 0; margin: 0 0 16px; }
+.auth-check-page dt { margin-top: 12px; font-weight: 600; }
+.auth-check-page dd { margin: 0; line-height: 1.45; }
+.auth-check-note { font-size: 13px; opacity: .75; }
