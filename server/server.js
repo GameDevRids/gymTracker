@@ -25,6 +25,7 @@ import memberDevicesRouter from "./routes/memberDevices.js";
 import memberPhotosRouter from "./routes/memberPhotos.js";
 import { createEntranceRouter } from "./routes/entrance.js";
 import whatsappRouter from "./routes/whatsapp.js";
+import internalRouter from "./routes/internal.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { requireDemoAuth } from "./middleware/demoAuth.js";
@@ -85,6 +86,9 @@ app.use("/api/whatsapp/send", rateLimit({
     standardHeaders: true,
     legacyHeaders: false
 }));
+// Meta's webhook (delivery updates, replies) and the daily scheduler call have their own limits.
+app.use("/api/whatsapp/webhook", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+app.use("/api/internal", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }));
 app.use("/api/auth/login", createAuthRateLimit());
 app.use("/api/auth/refresh", createRefreshRateLimit());
 app.use((request, response, next) => {
@@ -109,6 +113,8 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", authRouter);
 // Browser errors for Sentry; no sign-in, so errors on the sign-in screen are reported too.
 app.use("/api/client-errors", clientErrorsRouter);
+// The daily automatic WhatsApp run, called by an outside scheduler with X-Cron-Secret (no sign-in).
+app.use("/api/internal", internalRouter);
 app.use("/api", databaseRouter);
 app.use("/api/members", requireAuth(), membersRouter);
 app.use("/api/plans", requireAuth(), plansRouter);

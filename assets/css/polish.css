@@ -39,6 +39,13 @@ span.status::before { width: 8px; height: 8px; background: var(--dot, var(--ink-
 /* ---------- Today: Add member is the one button on a phone ---------- */
 .today-more { display: none; }
 
+/* ---------- Settings › Messages: automatic WhatsApp ---------- */
+.auto-toggle { align-items: flex-start; min-height: 44px; padding: 6px 0; }
+.auto-toggle span { display: grid; gap: 2px; }
+.auto-kinds { display: grid; gap: 2px; margin: 6px 0 0 26px; padding-left: 12px; border-left: 2px solid var(--line); }
+#whatsapp-auto-form:has(input[name="enabled"]:not(:checked)) .auto-kinds { opacity: .55; }
+.auto-stats { margin: 12px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
 /* ---------- Check-in: the main button is full width ---------- */
 .manual-row { margin: 0 0 14px; }
 .manual-row .manual-checkin-button { width: 100%; }

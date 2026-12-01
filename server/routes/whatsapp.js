@@ -1,7 +1,9 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import express from "express";
 import { supabaseClient } from "../config/database.js";
 import { graphEndpoint, isCloudApiConfigured, whatsappConfig } from "../config/whatsappConfig.js";
+import { logger } from "../config/logger.js";
+import { validSignature, whatsappAuto } from "../services/whatsappAutoService.js";
 
 const router = express.Router();
 const messageLog = [];
@@ -200,7 +202,9 @@ router.get("/webhook", (request, response) => {
     const token = request.query["hub.verify_token"];
     const challenge = request.query["hub.challenge"];
     if (!whatsappConfig.verifyToken) return response.status(503).send("Webhook verification is not configured.");
-    if (mode === "subscribe" && token === whatsappConfig.verifyToken && typeof challenge === "string") {
+    const tokenBuffer = Buffer.from(String(token || ""));
+    const expectedToken = Buffer.from(whatsappConfig.verifyToken);
+    if (mode === "subscribe" && tokenBuffer.length === expectedToken.length && timingSafeEqual(tokenBuffer, expectedToken) && typeof challenge === "string") {
         return response.status(200).send(challenge);
     }
     response.sendStatus(403);
@@ -210,11 +214,7 @@ router.post("/webhook", async (request, response, next) => {
     const body = request.body;
     if (!whatsappConfig.appSecret) return response.status(503).json({ error: "Webhook signature verification is not configured." });
     if (!Buffer.isBuffer(body)) return response.status(400).json({ error: "Expected a raw JSON webhook body." });
-    const signature = request.get("X-Hub-Signature-256") || "";
-    const expected = `sha256=${createHmac("sha256", whatsappConfig.appSecret).update(body).digest("hex")}`;
-    const suppliedBuffer = Buffer.from(signature);
-    const expectedBuffer = Buffer.from(expected);
-    if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+    if (!validSignature(body, request.get("X-Hub-Signature-256"), whatsappConfig.appSecret)) {
         return response.status(401).json({ error: "Invalid Meta webhook signature." });
     }
 
@@ -225,6 +225,12 @@ router.post("/webhook", async (request, response, next) => {
         return response.status(400).json({ error: "Webhook body is not valid JSON." });
     }
     if (payload.object !== "whatsapp_business_account") return response.sendStatus(404);
+    // Delivery status of automatic messages, and STOP replies (consent off in every gym with that phone).
+    try {
+        await whatsappAuto().handleWebhook(payload);
+    } catch (error) {
+        logger.error({ code: error?.code }, "A WhatsApp webhook update could not be saved.");
+    }
     for (const entry of payload.entry || []) {
         for (const change of entry.changes || []) {
             for (const message of change.value?.messages || []) {

@@ -1,11 +1,15 @@
 import * as paymentsService from "../services/paymentsService.js";
 import { captureException } from "../config/monitoring.js";
 import { logger } from "../config/logger.js";
+import { afterResponse, whatsappAuto } from "../services/whatsappAutoService.js";
 
 // data is the payment; balance_due is what is still due on its plan; replayed: this key was already saved.
 export function postPayment(request, response, next) {
     paymentsService.createPayment(request.validatedPayment, { gymId: request.gymId, userId: request.authUser?.id || null })
-        .then(({ payment, balance_due: balanceDue, replayed }) => response.status(replayed ? 200 : 201).json({ status: "success", data: payment, balance_due: balanceDue, replayed }))
+        .then(({ payment, balance_due: balanceDue, replayed }) => {
+            response.status(replayed ? 200 : 201).json({ status: "success", data: payment, balance_due: balanceDue, replayed });
+            if (!replayed) afterResponse(() => whatsappAuto().queuePaymentReceived(request.gymId, payment));
+        })
         .catch(next);
 }
 

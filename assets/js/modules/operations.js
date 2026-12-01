@@ -18,6 +18,7 @@ import { currentMemberCount, currentSummary, monthLabel } from "./summary.js";
 import { renderLocalDataSettings } from "./localData.js";
 import { renderHoldSettings, renderRenewalSettings } from "./renewalSettingsUi.js";
 import { renderSettingsShell } from "./settingsPage.js";
+import { renderWhatsAppAutoSettings } from "./whatsappAutoUi.js";
 
 const pageHeading = (title, description, actions = "") =>
     `<div class="page-heading"><div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`;
@@ -284,7 +285,7 @@ function renderPaymentSettings() {
 }
 
 function renderMessageSettings() {
-    return `${renderWelcomeTemplateSettings()}${renderReminderTemplateSettings()}${renderEnquiryTemplateSettings()}
+    return `${renderWhatsAppAutoSettings()}${renderWelcomeTemplateSettings()}${renderReminderTemplateSettings()}${renderEnquiryTemplateSettings()}
         <section class="card settings-section"><h2>Other messages</h2><p class="helper-text">The renewal message to lapsed members, the follow-up check-in, the welcome back message after a plan hold and receipts use built-in wording in English, Hindi and Marathi, chosen by your gym's language (Gym details). They open in WhatsApp with the text filled in, only for members who agreed to messages, and every one is added to the member's WhatsApp history.</p></section>`;
 }
 

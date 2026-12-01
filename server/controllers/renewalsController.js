@@ -1,4 +1,5 @@
 import { renewMember } from "../services/renewalsService.js";
+import { afterResponse, whatsappAuto } from "../services/whatsappAutoService.js";
 
 /**
  * POST /api/members/:id/renew. 201 for a new renewal, 200 when the same key was already saved
@@ -11,6 +12,7 @@ export function createRenewHandler(renew = renewMember) {
             .then((result) => {
                 response.set("Cache-Control", "no-store");
                 response.status(result.replayed ? 200 : 201).json({ status: "success", data: result });
+                if (!result.replayed && result.payment) afterResponse(() => whatsappAuto().queuePaymentReceived(request.gymId, { member_id: request.params.id, ...result.payment }));
             })
             .catch(next);
     };

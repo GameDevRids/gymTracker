@@ -72,6 +72,7 @@ import { watchDialogAutofill } from "./components/autofill.js";
 import { gymArea, watchPageTitle } from "./layout.js";
 import { confirmWarnings, memberWarnings } from "./memberChecks.js";
 import { loadRenewalSettings, saveRenewalSettings, syncHoldFeeField } from "./modules/renewalSettingsUi.js";
+import { loadWhatsAppAuto, saveWhatsAppAuto } from "./modules/whatsappAutoUi.js";
 import { dropFromLapsed, handleLapsedClick, lapsedCount, loadLapsed, reloadLapsed, renderLapsedBody, setLapsedList } from "./modules/lapsed.js";
 import { hideSetupChecklist, loadSetupPlans } from "./modules/setupChecklist.js";
 
@@ -216,6 +217,7 @@ function startAuthenticatedApp(session) {
         if (["overview", "members", "renewals"].includes(currentView)) render();
     });
     loadPaymentsPage(() => { if (["payments", "overview"].includes(currentView)) render(); });
+    if (currentView === "settings") loadWhatsAppAuto().then(() => { if (currentView === "settings") render(); });
 }
 
 // Once per page load: an older version's data still in this browser is offered for the move.
@@ -559,6 +561,7 @@ function navigate(id, tab) {
         loadGymSettings().then(renderSettings);
         loadCheckinSettings().then(renderSettings);
         loadRenewalSettings().then(renderSettings);
+        loadWhatsAppAuto().then(renderSettings);
     }
     if (view === "scan") loadAttendanceFeed(rerenderAttendanceViews);
     if (view === "payments") loadPaymentsPage(() => { if (currentView === view) render(); });
@@ -1164,6 +1167,9 @@ function handleAction(action, target) {
         case "mobile-more": openMobileMenu(); break;
         case "edit-member": openMemberForm(id); break;
         case "profile": profileId = id; navigate("profile"); break;
+        case "retry-whatsapp-auto":
+            loadWhatsAppAuto().then(() => { if (currentView === "settings") render(); });
+            break;
         case "retry-members":
             membersStatus = "loading";
             if (currentView === "members") render();
@@ -1815,6 +1821,11 @@ async function handleSubmit(event) {
     if (form.id === "welcome-template-form") {
         event.preventDefault();
         await handleWelcomeTemplateSubmit(form);
+        return;
+    }
+    if (form.id === "whatsapp-auto-form") {
+        event.preventDefault();
+        await saveWhatsAppAuto(form, () => { if (currentView === "settings") render(); });
         return;
     }
     if (form.id === "renewal-settings-form" || form.id === "hold-settings-form") {
