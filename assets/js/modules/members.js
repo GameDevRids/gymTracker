@@ -64,13 +64,13 @@ export function filterMembers({ search = "", filter = "all", sort = "name" } = {
             : a.name.localeCompare(b.name));
 }
 
-export function renderMembers({ search = "", filter = "all", sort = "name", page = 1, loading = false } = {}) {
-    return `<div class="page-heading"><div><h1>Members</h1><p>Manage your gym community and membership details.</p></div><div class="heading-actions"><button class="button button-primary" type="button" data-action="add-member">＋ Add member</button>${membersHeaderMenu()}</div></div>
+export function renderMembers({ search = "", filter = "all", sort = "name", page = 1, loading = false, failed = false } = {}) {
+    return `<div class="page-heading members-heading"><div><h1>Members</h1><p>Manage your gym community and membership details.</p></div><div class="heading-actions"><button class="button button-primary" type="button" data-action="add-member">＋ Add member</button>${membersHeaderMenu()}</div></div>
         <div class="toolbar"><input class="search-field" id="member-search" type="search" placeholder="Search name or phone" value="${escapeHTML(search)}" aria-label="Search members" aria-controls="members-results">
-            <select class="field-control" id="member-filter" aria-label="Filter members"><option value="all" ${filter === "all" ? "selected" : ""}>All statuses</option>${STATUS_FILTERS.map(([value, label]) => `<option value="${value}" ${filter === value ? "selected" : ""}>${label}</option>`).join("")}</select>
             <select class="field-control" id="member-sort" aria-label="Sort members"><option value="name" ${sort === "name" ? "selected" : ""}>Name A–Z</option><option value="expiry" ${sort === "expiry" ? "selected" : ""}>Expiry date</option><option value="joined" ${sort === "joined" ? "selected" : ""}>Recently joined</option></select>
         </div>
-        <div id="members-results" aria-live="polite">${loading ? `<section class="card skeleton-section">${renderSkeletonList({ count: 5, label: "Loading members…" })}</section>` : renderMemberResults({ search, filter, sort, page })}</div>`;
+        ${statusChips(filter)}
+        <div id="members-results" aria-live="polite">${loading ? `<section class="card skeleton-section">${renderSkeletonList({ count: 5, label: "Loading members…" })}</section>` : failed ? `<div class="empty-state" role="alert"><p>Members could not be loaded.</p><button class="button button-secondary" type="button" data-action="retry-members">Try again</button></div>` : renderMemberResults({ search, filter, sort, page })}</div>`;
 }
 
 /** The count, table and page buttons; redrawn on their own while typing in the search box. */
@@ -88,11 +88,22 @@ export function renderMemberResults({ search = "", filter = "all", sort = "name"
         ${pages > 1 ? `<div class="toolbar" aria-label="Member pages"><span class="toolbar-spacer"></span><button class="button button-secondary" data-action="previous-members-page" ${current <= 1 ? "disabled" : ""}>Previous</button><span class="helper-text">Page ${current} of ${pages}</span><button class="button button-secondary" data-action="next-members-page" ${current >= pages ? "disabled" : ""}>Next</button></div>` : ""}`;
 }
 
+/** Status filter chips with counts: All, then each status that has members (and the chosen one). */
+function statusChips(filter) {
+    const counts = new Map();
+    for (const member of state.members) {
+        counts.set(member.memberStatus, (counts.get(member.memberStatus) || 0) + 1);
+        if (member.status === "suspended") counts.set("blocked", (counts.get("blocked") || 0) + 1);
+    }
+    const chip = (value, label, count) => `<button class="chip${filter === value ? " is-active" : ""}" type="button" data-action="member-status" data-filter="${value}" aria-pressed="${filter === value}">${label}<span class="chip-count">${count}</span></button>`;
+    return `<div class="status-chips" role="group" aria-label="Filter members by status">${chip("all", "All", state.members.length)}${STATUS_FILTERS.filter(([value]) => counts.get(value) || value === filter).map(([value, label]) => chip(value, label, counts.get(value) || 0)).join("")}</div>`;
+}
+
 function memberRow(member) {
     const membership = getCurrentMembership(member.id);
     const planName = membership?.plan_name || "Unassigned";
     const expiryDate = membership?.end_date || "";
-    return `<tr class="member-row" data-row-profile="${escapeHTML(member.id)}"><td data-label="Member"><button class="text-button member-cell${member.nameMissing ? " name-missing" : ""}" data-action="${member.nameMissing ? "edit-member" : "profile"}" data-id="${escapeHTML(member.id)}">${avatarHtml(member)}<span><strong>${escapeHTML(member.name)}</strong><small>${escapeHTML(member.memberCode || member.id)}</small></span></button></td><td data-label="Phone">${escapeHTML(formatPhone(member.phone))}</td><td data-label="Plan">${escapeHTML(planName)}</td><td data-label="Expires">${formatDate(expiryDate)}</td><td data-label="Status">${memberStatusPill(member)}${blockedTag(member)}${memberStatusNote(member) ? `<small class="cell-sub">${escapeHTML(memberStatusNote(member))}</small>` : ""}</td><td data-label="Actions">${rowActions(member)}</td></tr>`;
+    return `<tr class="member-row" data-row-profile="${escapeHTML(member.id)}"><td data-label="Member"><button class="text-button member-cell${member.nameMissing ? " name-missing" : ""}" data-action="${member.nameMissing ? "edit-member" : "profile"}" data-id="${escapeHTML(member.id)}">${avatarHtml(member)}<span><strong>${escapeHTML(member.name)}</strong><small class="member-code">${escapeHTML(member.memberCode || member.id)}</small><small class="member-meta">${escapeHTML([planName, expiryDate ? formatDate(expiryDate) : ""].filter(Boolean).join(" · "))}</small></span></button></td><td data-label="Phone">${escapeHTML(formatPhone(member.phone))}</td><td data-label="Plan">${escapeHTML(planName)}</td><td data-label="Expires">${formatDate(expiryDate)}</td><td data-label="Status">${memberStatusPill(member)}${blockedTag(member)}${memberStatusNote(member) ? `<small class="cell-sub">${escapeHTML(memberStatusNote(member))}</small>` : ""}${memberBalance(member) > 0 ? `<span class="member-due">${formatINR(memberBalance(member))} due</span>` : ""}</td><td data-label="Actions">${rowActions(member)}</td></tr>`;
 }
 
 const holdIdFor = (member) => member?.statusDetail?.hold?.id || "";
@@ -144,10 +155,10 @@ const holdAttr = (hold) => (hold ? ` data-hold="${escapeHTML(hold)}"` : "");
 /** Menu items as buttons, with a divider line where asked. */
 export function menuItemsHtml(items, id = "") {
     return items.map((item) => (item.divider ? `<div class="row-menu-divider" role="separator"></div>`
-        : `<button class="row-menu-item${item.danger ? " is-danger" : ""}" type="button" role="menuitem" data-action="${item.action}"${id ? ` data-id="${escapeHTML(id)}"` : ""}${holdAttr(item.hold)}>${escapeHTML(item.label)}</button>`)).join("");
+        : `<button class="row-menu-item${item.danger ? " is-danger" : ""}" type="button" role="menuitem" ${item.view ? `data-view="${item.view}"` : `data-action="${item.action}"`}${id ? ` data-id="${escapeHTML(id)}"` : ""}${holdAttr(item.hold)}>${escapeHTML(item.label)}</button>`)).join("");
 }
 
-const menuWrap = (label, items) => `<div class="row-menu-wrap"><button class="row-menu-button" type="button" data-action="row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">⋯</button><div class="row-menu" role="menu" aria-label="${label}" hidden>${items}</div></div>`;
+export const menuWrap = (label, items) => `<div class="row-menu-wrap"><button class="row-menu-button" type="button" data-action="row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">⋯</button><div class="row-menu" role="menu" aria-label="${label}" hidden>${items}</div></div>`;
 
 /** Members header: Import members (owner) and Export CSV, behind "⋯". */
 function membersHeaderMenu() {

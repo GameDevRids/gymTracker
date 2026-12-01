@@ -1,3 +1,5 @@
+import { reducedMotion } from "./motion.js";
+
 const root = document.querySelector("#modal-root");
 let returnFocusTarget = null;
 let closeCallbacks = [];
@@ -16,6 +18,7 @@ export function onModalClose(callback) {
 export function openModal({ title, subtitle = "", body, footer = "", wide = false }) {
     runCloseCallbacks();
     returnFocusTarget = document.activeElement;
+    root.classList.remove("is-closing");
     root.innerHTML = `
         <section class="modal ${wide ? "modal-wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <header class="modal-header">
@@ -28,8 +31,20 @@ export function openModal({ title, subtitle = "", body, footer = "", wide = fals
     root.querySelector(".modal-close").focus();
 }
 
+// The sheet slides down and fades (CSS, 180 ms) before it is removed; a dialog opened meanwhile wins.
+const CLOSE_MS = 180;
+
 export function closeModal() {
-    root.replaceChildren();
+    if (root.childElementCount && !reducedMotion()) {
+        root.classList.add("is-closing");
+        setTimeout(() => {
+            if (!root.classList.contains("is-closing")) return;
+            root.classList.remove("is-closing");
+            root.replaceChildren();
+        }, CLOSE_MS);
+    } else {
+        root.replaceChildren();
+    }
     runCloseCallbacks();
     if (returnFocusTarget instanceof HTMLElement && returnFocusTarget.isConnected) returnFocusTarget.focus();
     returnFocusTarget = null;

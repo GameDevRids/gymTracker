@@ -9,6 +9,7 @@ import { renderSetupChecklist } from "./setupChecklist.js";
 import { retentionRows } from "./operations.js";
 import { dueEnquiries } from "./enquiriesPage.js";
 import { isVoided } from "../paymentRules.js";
+import { menuItemsHtml, menuWrap } from "./members.js";
 
 const greeting = () => {
     const hour = new Date().getHours();
@@ -68,7 +69,7 @@ export function feedWhen(item) {
 
 /** The Today page header: a small greeting, and three actions with Add member the one marigold button. */
 export function todayHeading(gymName) {
-    return `<div class="page-heading today-heading"><div><h1>${greeting()}</h1><p>Here’s what’s happening at ${escapeHTML(gymName)} today.</p></div><div class="heading-actions"><button class="button button-secondary" type="button" data-view="scan">Check in</button><button class="button button-secondary" type="button" data-action="record-payment">Record payment</button><button class="button button-primary" type="button" data-action="add-member">＋ Add member</button></div></div>`;
+    return `<div class="page-heading today-heading"><div><h1>${greeting()}</h1><p>Here’s what’s happening at ${escapeHTML(gymName)} today.</p></div><div class="heading-actions"><button class="button button-secondary today-extra" type="button" data-view="scan">Check in</button><button class="button button-secondary today-extra" type="button" data-action="record-payment">Record payment</button><button class="button button-primary" type="button" data-action="add-member">＋ Add member</button><span class="today-more">${menuWrap("Check in or record a payment", menuItemsHtml([{ view: "scan", label: "Check in" }, { action: "record-payment", label: "Record payment" }]))}</span></div></div>`;
 }
 
 export function renderDashboard() {
@@ -171,19 +172,19 @@ export function drawDashboardCharts() {
     window.gymPulseCharts?.forEach((chart) => chart.destroy());
     const charts = [
         drawChartOrEmpty(document.querySelector("#revenue-chart"), { hasData: hasNonZero(months.map((month) => month.collected)), emptyMessage: "No payments recorded in the last 6 months.", config: {
-            type: "line",
-            data: { labels: months.map((month) => monthLabel(month.month)), datasets: [{ data: months.map((month) => month.collected), borderColor: "#4b8b59", backgroundColor: "rgba(110,166,100,.12)", fill: true, tension: .38, pointRadius: 3, pointBackgroundColor: "#4b8b59" }] },
-            options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false }, ticks: { color: "#536057", font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { color: "#536057", font: { size: 11 }, callback: (value) => formatINR(value) } } } }
+            type: "bar",
+            data: { labels: months.map((month) => monthLabel(month.month)), datasets: [{ data: months.map((month) => month.collected), backgroundColor: "#4b8b59", borderRadius: 4, maxBarThickness: 34 }] },
+            options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false }, ticks: { color: "#536057", font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { color: "#536057", font: { size: 11 }, callback: (value) => formatINR(value) } } } }
         } }),
         drawChartOrEmpty(document.querySelector("#attendance-chart"), { hasData: hasNonZero(days.map((day) => day.count)), emptyMessage: "No visits recorded in the last 7 days.", config: {
             type: "bar",
             data: { labels: days.map((day) => day.label), datasets: [{ data: days.map((day) => day.count), backgroundColor: "#8fbd7e", borderRadius: 5, maxBarThickness: 26 }] },
-            options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#536057", font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { precision: 0, color: "#536057", font: { size: 11 } } } } }
+            options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${context.raw} visits` } } }, scales: { x: { grid: { display: false }, ticks: { color: "#536057", font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { precision: 0, color: "#536057", font: { size: 11 } } } } }
         } }),
         drawChartOrEmpty(document.querySelector("#growth-chart"), { hasData: hasNonZero(months.map((month) => month.members)), emptyMessage: "No members yet.", config: {
             type: "line",
-            data: { labels: months.map((month) => monthLabel(month.month)), datasets: [{ data: months.map((month) => month.members), borderColor: "#d19a57", backgroundColor: "rgba(209,154,87,.12)", fill: true, tension: .35, pointRadius: 3 }] },
-            options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef1ed" } } } }
+            data: { labels: months.map((month) => monthLabel(month.month)), datasets: [{ data: months.map((month) => month.members), borderColor: "#d19a57", backgroundColor: "rgba(209,154,87,.12)", fill: true, tension: 0, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: "#d19a57" }] },
+            options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${context.raw} members` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef1ed" } } } }
         } })
     ].filter(Boolean);
     window.gymPulseCharts = charts;

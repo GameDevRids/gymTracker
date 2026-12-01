@@ -16,14 +16,12 @@ boot.restore();
 const TODAY = "2026-11-20";
 const summary = { total_members: 4, new_members_this_month: 1, collected_this_month: 1000, collected_all_time: 1000, outstanding_total: 0, members_with_balance: 0, status_counts: { expiring: 0, in_grace: 0 }, inactive_members: 0, months: [], active_by_plan: [{ plan_name: "Monthly", members: 3 }] };
 
-test("the header has Check in, Record payment and Add member, with Add member the only marigold one", () => {
+test("the header has Add member as its one primary button; Check in and Record payment are extras that a phone moves into a menu", () => {
     const html = todayHeading("Iron Den");
     const buttons = [...html.matchAll(/<button class="button (button-[a-z]+)" type="button" (data-[a-z]+="[a-z-]+")>([^<]+)</g)].map((m) => [m[1], m[2], m[3]]);
-    assert.deepEqual(buttons, [
-        ["button-secondary", 'data-view="scan"', "Check in"],
-        ["button-secondary", 'data-action="record-payment"', "Record payment"],
-        ["button-primary", 'data-action="add-member"', "＋ Add member"]
-    ]);
+    assert.deepEqual(buttons, [["button-primary", 'data-action="add-member"', "＋ Add member"]]);
+    assert.equal((html.match(/class="button button-secondary today-extra"/g) || []).length, 2, "Check in and Record payment, hidden on a phone");
+    assert.match(html, /class="today-more">.*data-view="scan"[^>]*>Check in.*data-action="record-payment"[^>]*>Record payment/s, "and the same two in the menu");
     assert.doesNotMatch(html, /export-members|enquiry-add|quick-add-member|✦/);
 });
 
@@ -72,6 +70,7 @@ test("Get started has a gym phone step that opens Settings › Gym details", () 
 
 test("the slim line names the steps left and links to the next one", () => {
     const source = readFileSync(new URL("../../assets/js/modules/setupChecklist.js", import.meta.url), "utf8");
-    assert.match(source, /\$\{left\} step\$\{left === 1 \? "" : "s"\} left:/);
+    assert.match(source, /export function slimSummary/);
+    assert.match(source, /slimSummary\(steps\)/);
     assert.match(source, /class="setup-slim"/);
 });

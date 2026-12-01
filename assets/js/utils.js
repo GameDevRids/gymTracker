@@ -99,6 +99,22 @@ export function cleanMemberName(value) {
     return String(value ?? "").trim().replace(/\s+/g, " ");
 }
 
+// Words kept lowercase inside a name ("Maria de Souza"), except as the first word.
+const NAME_PARTICLES = new Set(["de", "da", "do", "das", "dos", "del", "della", "di", "van", "von", "der", "den", "la", "le", "bin", "bint", "ibn", "al", "el", "e"]);
+
+/**
+ * A name as it is saved: spaces tidied, the first letter of each word capitalised. The rest of each
+ * word is left as typed (D'Souza, McDonald, SHARMA), a hyphen or a short prefix before an apostrophe
+ * starts a new capital (anne-marie, d'souza), and particles like "de" stay lowercase after the first word.
+ */
+export function titleCaseName(value) {
+    const capital = (part) => part.charAt(0).toLocaleUpperCase() + part.slice(1);
+    return cleanMemberName(value).split(" ").map((word, index) => {
+        if (index > 0 && NAME_PARTICLES.has(word)) return word;
+        return word.split("-").map((piece) => piece.replace(/^(\p{L}{1,2})(['’])(\p{L})/u, (_, prefix, mark, next) => capital(prefix) + mark + next.toLocaleUpperCase())).map(capital).join("-");
+    }).join(" ");
+}
+
 // Some members were saved before names were checked (2026-11-11): an empty name, or an email
 // address in the name. They are shown as NO_NAME and flagged, never as the email.
 export const NO_NAME = "No name – tap to add";

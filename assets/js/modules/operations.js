@@ -221,8 +221,8 @@ export function drawAnalyticsCharts() {
     if (legend) legend.innerHTML = planLegendHtml(plans);
     const charts = [
         drawChartOrEmpty(document.querySelector("#analytics-revenue"), { hasData: hasNonZero(months.map((item) => item.collected)), emptyMessage: "No payments recorded in the last 6 months.", config: {
-        type: "line", data: { labels: months.map((item) => monthLabel(item.month)), datasets: [{ data: months.map((item) => item.collected), borderColor: "#4b8b59", backgroundColor: "rgba(110,166,100,.12)", fill: true, tension: .35 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { callback: (value) => formatINR(value) } } } }
+        type: "bar", data: { labels: months.map((item) => monthLabel(item.month)), datasets: [{ data: months.map((item) => item.collected), backgroundColor: "#4b8b59", borderRadius: 4, maxBarThickness: 34 }] },
+        options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { callback: (value) => formatINR(value) } } } }
     } }),
         drawChartOrEmpty(document.querySelector("#plan-chart"), { hasData: plans.length > 0, emptyMessage: "No members on a plan yet.", config: {
         type: "doughnut", data: { labels: plans.map((row) => row.plan_name), datasets: [{ data: plans.map((row) => row.members), backgroundColor: PLAN_COLORS, borderWidth: 0 }] },
@@ -231,12 +231,12 @@ export function drawAnalyticsCharts() {
         drawChartOrEmpty(document.querySelector("#analytics-attendance"), { hasData: hasNonZero(attendanceDays.map((item) => item.value)), emptyMessage: "No visits recorded in the last 7 days.", config: {
         type: "bar",
         data: { labels: attendanceDays.map((item) => item.label), datasets: [{ data: attendanceDays.map((item) => item.value), backgroundColor: "#8fbd7e", borderRadius: 5, maxBarThickness: 26 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef1ed" } } } }
+        options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${context.raw} visits` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef1ed" } } } }
     } }),
         drawChartOrEmpty(document.querySelector("#outstanding-chart"), { hasData: hasNonZero(months.map((item) => item.outstanding)), emptyMessage: "No outstanding balances to show.", config: {
-        type: "line",
-        data: { labels: months.map((item) => monthLabel(item.month)), datasets: [{ data: months.map((item) => item.outstanding), borderColor: "#c58255", backgroundColor: "rgba(197,130,85,.12)", fill: true, tension: .35 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { callback: (value) => formatINR(value) } } } }
+        type: "bar",
+        data: { labels: months.map((item) => monthLabel(item.month)), datasets: [{ data: months.map((item) => item.outstanding), backgroundColor: "#c58255", borderRadius: 4, maxBarThickness: 34 }] },
+        options: { interaction: { mode: "index", intersect: false }, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatINR(context.raw) } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#eef1ed" }, ticks: { callback: (value) => formatINR(value) } } } }
     } })
     ].filter(Boolean);
     window.gymPulseCharts = charts;

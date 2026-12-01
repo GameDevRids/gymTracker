@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchActivePlans } from "../../assets/js/api/plansApi.js";
+import { clearApiCache } from "../../assets/js/api/apiClient.js";
 import { createMemberPlanAssignment } from "../../assets/js/api/membershipsApi.js";
 
 test("active plan fetch uses the plans API, filters inactive rows, and paginates", async () => {
@@ -45,6 +46,7 @@ test("active plan fetch uses the plans API, filters inactive rows, and paginates
 });
 
 test("active plan fetch surfaces API errors instead of using demo plans", async () => {
+    clearApiCache();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => ({
         ok: false,
@@ -61,6 +63,7 @@ test("active plan fetch surfaces API errors instead of using demo plans", async 
 });
 
 test("active plan fetch returns an empty list when no active plans exist", async () => {
+    clearApiCache();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => ({
         ok: true,

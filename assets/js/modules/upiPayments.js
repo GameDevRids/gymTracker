@@ -498,7 +498,7 @@ export async function openReceiptDialog(paymentId, { recorded = false } = {}) {
         ? `<span class="status status-overdue">Balance due ${escapeHTML(formatINR(receipt.balance))}</span>`
         : `<span class="status status-active">Paid in full</span>`;
     openModal({
-        title: recorded ? "Payment recorded" : "Payment receipt",
+        title: recorded ? `<span class="success-tick" aria-hidden="true">✓</span> Payment recorded` : "Payment receipt",
         subtitle: `${escapeHTML(payment.receipt_number)} · ${escapeHTML(formatDate(payment.paid_on))}`,
         body: `<div class="receipt-summary${voided ? " is-voided" : ""}">
             <div class="receipt-amount"><span>${voided ? "Voided payment" : "Amount paid"}</span><strong>${voided ? `<s>${escapeHTML(formatINR(payment.amount))}</s>` : escapeHTML(formatINR(payment.amount))}</strong>${status}</div>

@@ -75,7 +75,7 @@ test("Check-in has one 'Check in manually' button, at the top", () => {
     const poster = attendance.slice(attendance.indexOf('data-method="entrance_poster"'));
     assert.ok(poster.indexOf("manualButton") < poster.indexOf("deskResultHtml()"), "manual first on the poster page");
     const qr = attendance.slice(attendance.indexOf('data-method="member_qr"'), attendance.indexOf('data-method="entrance_poster"'));
-    assert.ok(qr.indexOf("scanner-root") < qr.indexOf("manualButton") && qr.indexOf("manualButton") < qr.indexOf("visits-section"), "scanner, then manual, then visits");
+    assert.ok(qr.indexOf("manualButton") < qr.indexOf("scanner-root") && qr.indexOf("scanner-root") < qr.indexOf("visits-section"), "manual first, then scanner, then visits");
 });
 
 test("Phones waiting for approval: one line when empty, the full card with a badge when someone waits", () => {

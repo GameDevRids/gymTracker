@@ -60,9 +60,10 @@ export function renderExpiring(memberships = [], status = "loading", reminderTem
                         grace_date: formatDate(membership.grace_until || membership.end_date)
                     });
                     const blocker = reminderBlocker(member);
+                    const reminderLink = membership.remindable && !blocker;
                     const whatsappAction = !membership.remindable ? ""
                         : !blocker
-                        ? `<a class="button button-secondary button-small" href="https://wa.me/91${phoneDigits}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" data-remind-key="${escapeHTML(key)}" data-member-id="${escapeHTML(member.id)}" data-membership-id="${escapeHTML(membership.id)}">${escapeHTML(isReminded ? t("reminded") : t("remindWhatsApp"))}</a>`
+                        ? `<a class="button button-primary" href="https://wa.me/91${phoneDigits}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" data-remind-key="${escapeHTML(key)}" data-member-id="${escapeHTML(member.id)}" data-membership-id="${escapeHTML(membership.id)}">${escapeHTML(isReminded ? t("reminded") : t("remindWhatsApp"))}</a>`
                         : `<span class="helper-text reminder-blocked">${blocker === "no-consent" ? escapeHTML(t("noWhatsAppConsent")) : "Invalid phone"}</span>`;
                     return `<article class="card expiring-card${isReminded ? " is-reminded" : ""}">
                         <div class="expiring-member"><span class="member-avatar">${escapeHTML(messageName(member.full_name).slice(0, 1) || "?")}</span><div><strong>${escapeHTML(displayName(member.full_name))}</strong><small>${escapeHTML(formatPhone(member.phone))}</small></div></div>
@@ -70,9 +71,8 @@ export function renderExpiring(memberships = [], status = "loading", reminderTem
                         <div class="expiring-detail"><small>${inGrace ? t("ended") : t("expiry")}</small><strong>${formatDate(membership.end_date)}</strong>${membership.grace_until && membership.grace_days > 0 ? `<small>${escapeHTML(t("graceTill"))} ${formatDate(membership.grace_until)}</small>` : ""}</div>
                         <span class="badge-soft ${inGrace ? "expiry-overdue" : ""}">${escapeHTML(dayLabel)}</span>
                         <div class="expiring-actions">
-                            <button class="button button-primary button-small" data-action="renew-member" data-id="${escapeHTML(member.id)}">${t("renew")}</button>
-                            <button class="button button-secondary button-small" data-action="record-payment" data-id="${escapeHTML(member.id)}" data-membership-id="${escapeHTML(membership.id)}">${t("recordPayment")}</button>
-                            ${whatsappAction}
+                            ${reminderLink ? whatsappAction : `${whatsappAction}<button class="button button-primary" data-action="renew-member" data-id="${escapeHTML(member.id)}">${t("renew")}</button>`}
+                            <span class="expiring-more">${reminderLink ? `<button class="button button-secondary button-small" data-action="renew-member" data-id="${escapeHTML(member.id)}">${t("renew")}</button>` : ""}<button class="button button-quiet button-small" data-action="record-payment" data-id="${escapeHTML(member.id)}" data-membership-id="${escapeHTML(membership.id)}">${t("recordPayment")}</button></span>
                         </div>
                     </article>`;
                 }).join("")}</div>`

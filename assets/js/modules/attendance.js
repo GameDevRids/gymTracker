@@ -89,7 +89,7 @@ export async function loadAttendanceFeed(onChange = () => {}) {
 /** Replaces today's part of the feed (the front desk refreshes it while open). */
 async function refreshToday() {
     const today = indiaDate();
-    const response = await apiClient.get("/api/attendance", { params: { date: today } });
+    const response = await apiClient.get("/api/attendance", { params: { date: today }, fresh: true });
     const rows = (Array.isArray(response?.data) ? response.data : []).map((row) => feedRecord(row));
     const before = state.attendance.filter((record) => record.checkInDate === today).map((record) => record.id).join();
     state.attendance = [...rows, ...state.attendance.filter((record) => record.checkInDate !== today)];
@@ -259,15 +259,23 @@ function updateApprovalBadges() {
     });
 }
 
-export async function loadPendingDevices() {
+let pendingFetchedAt = 0;
+/**
+ * Phones waiting for approval. Asked at most once every APPROVALS_POLL_MS unless force is set (after
+ * approving or rejecting one), so the desk refresh and the badge poll share one request.
+ */
+export async function loadPendingDevices({ force = false } = {}) {
     if (!usesPoster()) {
         pendingDevices.rows = [];
         updateApprovalBadges();
         return false;
     }
+    if (!force && Date.now() - pendingFetchedAt < APPROVALS_POLL_MS) return false;
+    pendingFetchedAt = Date.now();
     const before = pendingDevices.rows.map((row) => row.id).join();
+    const statusBefore = pendingDevices.status;
     try {
-        const response = await apiClient.get("/api/member-devices", { params: { status: "pending" } });
+        const response = await apiClient.get("/api/member-devices", { params: { status: "pending" }, fresh: true });
         pendingDevices.rows = Array.isArray(response?.data) ? response.data : [];
         pendingDevices.status = "ready";
     } catch (error) {
@@ -275,20 +283,26 @@ export async function loadPendingDevices() {
         pendingDevices.message = error.message || "Phones waiting for approval could not be loaded.";
     }
     updateApprovalBadges();
-    return before !== pendingDevices.rows.map((row) => row.id).join();
+    // The screen also redraws when this first answer (or an error) replaces "Checking for phones waiting…".
+    return statusBefore !== pendingDevices.status || before !== pendingDevices.rows.map((row) => row.id).join();
 }
 
 let approvalsTimer = 0;
-/** Keeps the "phones waiting" badge current while the app is open (poster gyms only). */
-export function watchApprovals(onChange) {
+/**
+ * Keeps the "phones waiting" badge current (poster gyms only), every 30 s at most, and only
+ * while the app is in view and isWanted() (the pages that show it: Check-in and Today).
+ */
+export function watchApprovals(onChange, isWanted = () => true) {
     approvalListeners.add(onChange);
     clearInterval(approvalsTimer);
     const tick = () => {
-        if (document.hidden) return;
+        if (document.hidden || !isWanted()) return;
         loadPendingDevices().then((changed) => { if (changed) approvalListeners.forEach((listener) => listener()); });
     };
     tick();
     approvalsTimer = setInterval(tick, APPROVALS_POLL_MS);
+    // Back in view after a pause: catch up now (loadPendingDevices skips it when it is recent).
+    document.addEventListener("visibilitychange", tick);
 }
 
 /**
@@ -316,12 +330,12 @@ async function changeDevice(action, element, onChange) {
         await apiClient.post(`/api/member-devices/${id}/${action}`, {});
         toast(action === "approve" ? "Phone approved. The member can check in now." : action === "reject" ? "Request rejected." : "Phone unlinked. It can no longer check in.");
         closeModal();
-        await loadPendingDevices();
+        await loadPendingDevices({ force: true });
         if (element.dataset.member) await loadMemberDevices(element.dataset.member, () => {});
         onChange();
     } catch (error) {
         toast(error.message || "The phone could not be updated.", "error");
-        await loadPendingDevices();
+        await loadPendingDevices({ force: true });
         onChange();
     }
 }
@@ -447,7 +461,7 @@ function resultBox() {
 }
 
 // The page's one "Check in manually" button: search by name or the last 4 digits of the phone.
-const manualButton = `<button class="button button-secondary manual-checkin-button" type="button" data-action="checkin-by-name">Check in manually</button>`;
+const manualButton = `<button class="button button-primary manual-checkin-button" type="button" data-action="checkin-by-name">Check in manually</button>`;
 
 /**
  * Who may check in, in a short help panel (it used to be a long paragraph under the visits). Who may
@@ -483,11 +497,14 @@ export function renderCheckInPage() {
     if (!method) {
         const body = checkinSettings.status === "error"
             ? `<div class="empty-state" role="alert"><p>${escapeHTML(checkinSettings.message)}</p><button class="button button-secondary" type="button" data-action="retry-checkin-settings">Try again</button></div>`
-            : `<div class="empty-state" role="status">Loading…</div>`;
+            : checkinSettings.status === "ready"
+                ? `<div class="empty-state" role="alert"><p>Check-in is not set up for this gym yet.</p><button class="button button-secondary" type="button" data-action="retry-checkin-settings">Try again</button></div>`
+                : `<div class="empty-state" role="status">Loading…</div>`;
         return `<div id="checkin-root">${heading("")}<section class="card">${body}</section></div>`;
     }
     if (method === "member_qr") {
         return `<div id="checkin-root" data-method="member_qr">${heading("Hold the member's QR card in front of the camera. Each result shows for a few seconds, then scanning continues.")}
+            <div class="manual-row">${manualButton}</div>
             <section class="card scanner" id="scanner-root">
                 <div class="scanner-stage">
                     <video id="scanner-video" playsinline muted autoplay aria-label="Camera view"></video>
@@ -496,7 +513,6 @@ export function renderCheckInPage() {
                     <div class="scan-result" id="scan-result" hidden aria-live="assertive"></div>
                 </div>
             </section>
-            <div class="manual-row">${manualButton}</div>
             <div id="visits-section" class="visits-section">${renderVisitsSection()}</div></div>`;
     }
     return `<div id="checkin-root" data-method="entrance_poster">${heading("Members scan the poster at the entrance with their own phone. Approve new phones here.", `<button class="button button-secondary" data-view="settings" data-section="attendance">Poster settings</button>`)}
@@ -575,7 +591,7 @@ function showCameraProblem(message) {
     const result = scannerElement("#scan-result");
     result.hidden = false;
     result.className = "scan-result scan-grey";
-    result.innerHTML = `<p class="scan-title">Camera unavailable</p><p class="scan-line">${escapeHTML(message)} Use Check in manually below the camera.</p><div class="scan-actions"><button class="button button-secondary" type="button" data-action="scanner-retry">Try again</button></div>`;
+    result.innerHTML = `<p class="scan-title">Camera unavailable</p><p class="scan-line">${escapeHTML(message)} Use Check in manually at the top of this page.</p><div class="scan-actions"><button class="button button-secondary" type="button" data-action="scanner-retry">Try again</button></div>`;
 }
 
 function loadScript(src) {

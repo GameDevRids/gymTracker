@@ -32,7 +32,7 @@ import { fetchActivePlans } from "./api/plansApi.js";
 import { handleImportAction, handleImportChange, handleImportFile, openMemberImport } from "./modules/memberImportUi.js";
 import { createMemberPlanAssignment, fetchMemberMembershipHistory } from "./api/membershipsApi.js";
 import { createPayment, fetchMemberPayments } from "./api/paymentsApi.js";
-import { apiClient, clearAuthSession, ensureFreshSession, lastSessionRejection, onSessionChange, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
+import { apiClient, clearApiCache, clearAuthSession, ensureFreshSession, lastSessionRejection, onSessionChange, restoreAuthSessionWithRetry, setAuthSession, setUnauthorizedHandler } from "./api/apiClient.js";
 import { markReminderSent, reminderBlocker, reminderKey, renderExpiring } from "./modules/expiring.js";
 import { renderOperationsPage, drawAnalyticsCharts, renderFollowups, retentionRows } from "./modules/operations.js";
 import { DEFAULT_VIEW, renewalsBadgeCount, resolveTab, resolveView } from "./navigation.js";
@@ -42,6 +42,7 @@ import { handleEnquiryTemplateAction, handleEnquiryTemplateEvent, handleEnquiryT
 import { settingsPage, showSettingsList, showSettingsSection } from "./modules/settingsPage.js";
 import { openModal, closeModal, onModalClose } from "./components/modal.js";
 import { toast } from "./components/toast.js";
+import { fadeIn, leaveRow } from "./components/motion.js";
 import { applyNavigationTranslations, getLanguage, isSupportedLanguage, setLanguage, t } from "./i18n.js";
 import { loadWelcomeFacts, loadWelcomeLog, loadWelcomeTemplates, welcomeBlocker } from "./modules/welcome.js";
 import { handleUpiPaymentAction, loadGymSettings, loadPaymentsPage, methodLabel, openReceiptDialog, paymentsPage, renderUpiTestQr, saveGymSettingsOnApi, updatePaymentQrPanel, whenGymSettingsApplied } from "./modules/upiPayments.js";
@@ -57,7 +58,7 @@ import { PHONE_ERROR, PHONE_HELP, addMemberFieldsHtml, addedActions, consentStep
 import { expiryReminderTemplate, handleReminderTemplateAction, handleReminderTemplateEvent, handleReminderTemplateSubmit, loadReminderTemplates, recordExpiryReminder } from "./modules/expiryReminder.js";
 import { currentSummary, loadSummary } from "./modules/summary.js";
 import { forgetEmptyLocalData, handleLocalDataAction, localDataToMove, openLocalDataDialog } from "./modules/localData.js";
-import { MEMBER_NAME_MESSAGES, addDays, cleanMemberName, displayName, downloadCSV, escapeHTML, formatDate, formatINR, formatPlanDuration, indiaISODate, isValidIndianPhone, localISODate, memberNameIssue, normalizeIndianPhone, setDateFormat, visitDay } from "./utils.js";
+import { MEMBER_NAME_MESSAGES, addDays, cleanMemberName, displayName, titleCaseName, downloadCSV, escapeHTML, formatDate, formatINR, formatPlanDuration, indiaISODate, isValidIndianPhone, localISODate, memberNameIssue, normalizeIndianPhone, setDateFormat, visitDay } from "./utils.js";
 import { readUiPreferences, saveUiPreferences } from "./storage.js";
 import { bindAuthPasswordLinks, checkAccountBeforeApp, downloadGymWorkbook, handleAuthPasswordSubmit, handleTermsSubmit, openDeleteGymDialog, reportProblemUrl, setAccountEmail, startPasswordResetIfLinked, submitChangePassword, submitDeleteGym } from "./modules/account.js";
 import { APP_VERSION } from "./version.js";
@@ -203,7 +204,7 @@ function startAuthenticatedApp(session) {
     // The gym's one check-in method decides what the Check-in screen, profile and cards show.
     loadCheckinSettings().then(() => {
         rerenderForCheckinMethod();
-        watchApprovals(() => { if (["scan", "profile"].includes(currentView)) render(); });
+        watchApprovals(() => { if (["scan", "profile"].includes(currentView)) render(); }, () => ["scan", "overview"].includes(currentView));
     });
     // Gym phone, address, UPI details and preferences live in the database.
     whenGymSettingsApplied((settings) => applyGymPreferences(settings));
@@ -234,6 +235,13 @@ function afterLocalDataMove() {
     render();
 }
 
+// The page being opened starts its data while the account check runs; the shared request cache
+// (apiClient.get) hands the same answer to the loader that asks for it a moment later.
+function prefetchCurrentPage() {
+    const wanted = { overview: ["/api/summary", { months: 6 }], members: ["/api/members", { page: 1, limit: 100 }], renewals: ["/api/memberships/expiring", {}] }[currentView];
+    if (wanted) apiClient.get(wanted[0], { params: wanted[1] }).catch(() => {});
+}
+
 function acceptSession(session) {
     // Already started from the saved note on app open: keep what is on screen.
     if (shellUserId !== session.user.id) startWorkspace(session.user.id);
@@ -241,6 +249,7 @@ function acceptSession(session) {
     setAuthSession(session);
     saveSessionHint(session);
     activeSession = session;
+    prefetchCurrentPage();
     // Terms first (once per version), then the app, or the "scheduled for deletion" screen.
     checkAccountBeforeApp(session, () => {
         if (!session.gym) showAuthScreen(true);
@@ -261,16 +270,20 @@ function rerenderSummaryViews() {
 // (the server's list follows), and the plans, totals, balance and payments are reloaded.
 function afterRenewal(result) {
     const memberId = result.membership.member_id;
-    if (result.membership.end_date >= indiaISODate()) {
-        expiringMemberships = expiringMemberships.filter((item) => item.member?.id !== memberId);
-        dropFromLapsed(memberId);
-    }
-    reloadLapsed(rerenderLapsed);
-    refreshTotals(memberId);
-    loadAllMemberships(() => render());
-    loadExpiringMemberships();
-    loadPaymentsPage(() => { if (["payments", "overview"].includes(currentView)) render(); });
-    render();
+    const leaves = result.membership.end_date >= indiaISODate();
+    const card = leaves ? document.querySelector(`.expiring-card:has(button[data-id="${CSS.escape(memberId)}"])`) : null;
+    leaveRow(card).then(() => {
+        if (leaves) {
+            expiringMemberships = expiringMemberships.filter((item) => item.member?.id !== memberId);
+            dropFromLapsed(memberId);
+        }
+        reloadLapsed(rerenderLapsed);
+        refreshTotals(memberId);
+        loadAllMemberships(() => render());
+        loadExpiringMemberships();
+        loadPaymentsPage(() => { if (["payments", "overview"].includes(currentView)) render(); });
+        render();
+    });
 }
 
 // After a hold is started, resumed or cancelled: the plan's dates, the member's status and the lists
@@ -339,8 +352,10 @@ function render() {
     showGymArea();
     const now = new Date();
     document.querySelector("#today-label").textContent = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(now);
+    const hadSkeleton = Boolean(page.querySelector(".skeleton-list"));
     try {
         renderPage(page);
+        if (hadSkeleton && !page.querySelector(".skeleton-list")) fadeIn(page);
     } catch (error) {
         // A screen that cannot be drawn says so (with Retry) instead of leaving the last skeleton up.
         console.error(error);
@@ -409,7 +424,7 @@ function renderPage(page) {
         page.innerHTML = renderDashboard();
         drawDashboardCharts();
     } else if (currentView === "members") {
-        page.innerHTML = renderMembers({ ...memberFilters, loading: membersStatus === "loading" });
+        page.innerHTML = renderMembers({ ...memberFilters, loading: membersStatus === "loading", failed: membersStatus === "error" });
     } else if (currentView === "plans") {
         page.innerHTML = renderPlansPage();
     } else if (currentView === "profile") {
@@ -452,7 +467,7 @@ async function refreshMembersFromApi({ silent = false } = {}) {
     } catch (error) {
         if (requestVersion === memberRequestVersion) {
             if (membersStatus === "loading") {
-                membersStatus = "ready";
+                membersStatus = "error";
                 if (currentView === "members") render();
             }
             if (!silent) toast(error.message || "Unable to load members from the backend.", "error");
@@ -520,6 +535,7 @@ function navigate(id, tab) {
         else showSettingsList();
     }
     if (currentView === "scan" && view !== "scan") stopCheckInScreen();
+    if (currentView !== view) fadeIn(page);
     currentView = view;
     if (view !== "profile") profileId = "";
     syncHash(view);
@@ -1148,6 +1164,16 @@ function handleAction(action, target) {
         case "mobile-more": openMobileMenu(); break;
         case "edit-member": openMemberForm(id); break;
         case "profile": profileId = id; navigate("profile"); break;
+        case "retry-members":
+            membersStatus = "loading";
+            if (currentView === "members") render();
+            refreshMembersFromApi();
+            break;
+        case "member-status":
+            memberFilters = { ...memberFilters, filter: target.dataset.filter, page: 1 };
+            saveUiPreferences({ memberFilter: target.dataset.filter });
+            render();
+            break;
         case "clear-member-filters":
             memberFilters = { ...memberFilters, search: "", filter: "all", page: 1 };
             saveUiPreferences({ memberFilter: "all" });
@@ -1158,6 +1184,7 @@ function handleAction(action, target) {
             (async () => {
                 try {
                     await deleteMemberOnApi(id);
+                    await leaveRow(document.querySelector(`tr[data-row-profile="${CSS.escape(id)}"]`));
                     updateMemberCount();
                     refreshTotals();
                     state.attendance = state.attendance.filter((record) => record.memberId !== id);
@@ -1267,14 +1294,16 @@ async function saveMember(form) {
             ? "No active membership plans available. Create a plan first."
             : "Unable to load membership plans. Please try again.");
     }
-    const name = cleanMemberName(values.get("name"));
+    const currentId = form.dataset.createdMemberId || form.dataset.id || "";
+    const current = currentId ? getMember(currentId) : null;
+    const typedName = cleanMemberName(values.get("name"));
+    // A name is tidied when it is typed or changed; saving another field never rewrites an existing name.
+    const name = current && typedName === current.name ? typedName : titleCaseName(typedName);
     const nameIssue = memberNameIssue(name);
     if (nameIssue) throw new Error(MEMBER_NAME_MESSAGES[nameIssue]);
     const enteredPhone = String(values.get("phone") || "").trim();
     if (!isValidIndianPhone(enteredPhone)) throw new Error("Enter a valid Indian mobile number: 10 digits starting with 6–9, optionally with +91.");
     const phone = normalizeIndianPhone(enteredPhone);
-    const currentId = form.dataset.createdMemberId || form.dataset.id || "";
-    const current = currentId ? getMember(currentId) : null;
     const duplicate = state.members.find((member) => member.phone === phone && member.id !== (current?.id || ""));
     if (duplicate) throw new Error(`This phone number already belongs to ${duplicate.name}.`);
     const selectedOption = isNewMember ? form.elements.planId?.selectedOptions[0] : null;
@@ -1913,6 +1942,8 @@ document.addEventListener("click", (event) => {
     if (viewLink) { navigate(viewLink.dataset.view, viewLink.dataset.tab || viewLink.dataset.section); return; }
     const action = event.target.closest("[data-action]");
     if (action) {
+        // "Try again" always asks the server, never a saved answer.
+        if (action.dataset.action.startsWith("retry")) clearApiCache();
         if (action.dataset.action === "account-menu") {
             toggleAccountMenu();
             return;
@@ -2261,8 +2292,12 @@ async function restoreSessionOnLoad() {
         acceptSession(saved);
         return;
     }
-    // No saved note: Sign in at once. The cookie is still tried quietly behind it (a browser
-    // signed in before the note existed); if it works, the app opens.
+    // No saved note: nothing to restore, so Sign in at once and no /api/auth/refresh call (the refresh
+    // cookie is HttpOnly, so the page cannot tell whether one exists; every sign-in saves a note).
+    if (!hint) {
+        showAuthScreen(false, takeAuthNotice());
+        return;
+    }
     const notice = shellShown ? "" : takeAuthNotice();
     if (!shellShown) showAuthScreen(false, notice);
     try {

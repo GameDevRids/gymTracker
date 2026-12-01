@@ -1,0 +1,163 @@
+/*
+ * Gymffeine polish — loads AFTER theme.css. It only overrides; delete this file (and its <link> and its
+ * entry in sw.js) to go back to the look before it.
+ *
+ * Look: light surfaces, thin borders, a dark slate primary button (one per screen or card), marigold only for
+ * small badges and things that need attention, status as a dot plus a word.
+ * Motion: transform and opacity only, 120-220 ms, nothing loops, nothing moves for prefers-reduced-motion.
+ */
+
+/* ---------- Buttons: slate is the primary; marigold is not a button colour ---------- */
+.button-primary { border-color: var(--slate); color: #fff; background: var(--slate); }
+.button-primary:hover { border-color: var(--slate-2); background: var(--slate-2); }
+.button-quiet { border-color: transparent; color: var(--ink-2); background: transparent; }
+.button-quiet:hover { background: var(--slate-soft); }
+
+/* ---------- Status: a dot and a word, no pill ---------- */
+span.status { padding: 0; border-radius: 0; color: var(--ink-2); background: transparent; font-size: 13px; font-weight: 600; white-space: nowrap; }
+span.status::before { width: 8px; height: 8px; background: var(--dot, var(--ink-3)); }
+.status-active, .status-paid { --dot: var(--leaf); }
+.status-expiring, .status-upcoming, .status-pending, .status-in_grace { --dot: var(--marigold-strong); }
+.status-lapsed, .status-expired, .status-overdue, .status-cancelled, .status-suspended { --dot: var(--brick); }
+.status-on_hold { --dot: #5b7fa6; }
+.status-old, .status-none, .status-inactive, .status-unassigned { --dot: #9aa7b0; }
+.member-meta { display: none; }
+.member-due { color: var(--brick); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Filter chips (Members) ---------- */
+.status-chips { display: flex; gap: 8px; margin: 0 0 12px; padding: 2px 0; overflow-x: auto; scrollbar-width: none; }
+.status-chips::-webkit-scrollbar { display: none; }
+.chip { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-2); background: var(--surface); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.chip.is-active { border-color: var(--slate); color: #fff; background: var(--slate); }
+.chip-count { font-size: 12px; font-variant-numeric: tabular-nums; opacity: .75; }
+
+/* ---------- Today: Needs attention on a light surface; marigold only on the small count ---------- */
+.attention-item { background: var(--surface); }
+.attention-item strong { display: inline-grid; place-items: center; min-width: 44px; padding: 4px 8px; border-radius: 8px; color: var(--marigold-ink); background: var(--marigold-tint); font-size: 22px; }
+.attention-item:hover, .attention-item:focus-visible { border-color: var(--line-strong); box-shadow: none; background: var(--canvas); }
+
+/* ---------- Today: Add member is the one button on a phone ---------- */
+.today-more { display: none; }
+
+/* ---------- Check-in: the main button is full width ---------- */
+.manual-row { margin: 0 0 14px; }
+.manual-row .manual-checkin-button { width: 100%; }
+
+/* ---------- Renewals: no stripe or pink wash; Send reminder leads ---------- */
+.expiring-card::before, .expiring-card::after { display: none; }
+.expiring-card, .expiring-card:has(.expiry-overdue) { border-color: var(--line); background: var(--surface); }
+.expiring-card .badge-soft, .expiring-card .badge-soft.expiry-overdue { display: inline-flex; align-items: center; gap: 7px; padding: 0; border-radius: 0; color: var(--ink-2); background: transparent; font: 600 14px/1.3 var(--font-body); }
+.expiring-card .badge-soft::before { width: 8px; height: 8px; border-radius: 50%; background: var(--marigold-strong); content: ""; }
+.expiring-card .badge-soft.expiry-overdue { color: var(--brick); }
+.expiring-card .badge-soft.expiry-overdue::before { background: var(--brick); }
+.expiring-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.expiring-actions .button-primary, .expiring-actions a[href*="wa.me"] { border-color: var(--slate); color: #fff; background: var(--slate); }
+.expiring-actions a[href*="wa.me"]:hover { border-color: var(--slate-2); background: var(--slate-2); }
+.expiring-actions .button-primary { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.expiring-more { display: inline-flex; align-items: center; gap: 4px; }
+.expiring-more .button { min-height: 36px; padding: 0 10px; font-size: 13px; }
+
+@media (max-width: 767px) {
+    /* Today */
+    .today-heading .heading-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+    .today-heading .today-extra { display: none; }
+    .today-heading .heading-actions > .button-primary { order: 1; flex: 1 1 auto; min-height: 48px; white-space: nowrap; }
+    .today-more { display: block; order: 2; }
+
+    /* Members: a compact list. Name, plan · expiry, status and what is due on the left; Renew/Resume and ⋯ on the right. */
+    .members-heading { flex-direction: row; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .members-heading p { display: none; }
+    .members-heading .heading-actions { width: auto; flex: none; flex-wrap: nowrap; }
+    .members-heading h1 { font-size: 24px; }
+    .toolbar { flex-wrap: nowrap; gap: 8px; margin-bottom: 10px; }
+    .toolbar .search-field { flex: 1 1 0; width: auto; min-width: 0; }
+    .toolbar #member-sort { flex: 0 0 116px; width: 116px; min-width: 0; max-width: 116px; }
+    .chip { min-height: 44px; }
+    .members-count { display: none; }
+    .toolbar #member-sort { padding: 0 4px 0 10px; font-size: 14px; }
+    .members-table tbody { display: block; }
+    .members-table tbody tr.member-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who act" "status act"; align-items: center; column-gap: 6px; padding: 6px 10px 6px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+    .members-table tbody tr.member-row:last-child { border-bottom: 0; }
+    .members-table tbody tr.member-row > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+    .members-table tbody tr.member-row > td::before { display: none; }
+    .members-table tbody tr.member-row > td[data-label="Member"] { grid-area: who; }
+    .members-table tbody tr.member-row > td[data-label="Status"] { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; grid-area: status; padding-left: 46px; line-height: 1.2; }
+    .members-table tbody tr.member-row > td[data-label="Actions"] { grid-area: act; width: auto; padding: 0; }
+    .members-table tbody tr.member-row > td[data-label="Phone"], .members-table tbody tr.member-row > td[data-label="Plan"], .members-table tbody tr.member-row > td[data-label="Expires"] { display: none; }
+    .members-table .member-cell { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0; line-height: 1.25; }
+    .members-table .member-cell > span { display: grid; min-width: 0; gap: 1px; }
+    .members-table .member-cell strong { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+    .members-table .member-code { display: none; }
+    .members-table .member-meta { display: block; line-height: 1.25; overflow: hidden; color: var(--ink-3); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .members-table .cell-sub { display: none; }
+    .members-table .member-cell .member-avatar, .members-table .member-cell img { width: 36px; height: 36px; flex: none; }
+    .members-table tbody td[data-label="Actions"] .row-actions { width: auto; gap: 6px; justify-content: flex-end; }
+    .members-table tbody td[data-label="Actions"] .row-actions .button { flex: none; min-height: 44px; padding: 0 12px; font-size: 13px; }
+
+    /* Renewals */
+    .expiring-actions { flex-direction: column; align-items: stretch; }
+    .expiring-actions > .button { flex: none; width: 100%; min-height: 48px; }
+    .expiring-more { display: flex; gap: 8px; }
+    .expiring-more .button { flex: 1 1 0; min-height: 44px; }
+}
+
+/* ---------- Motion ---------- */
+@keyframes page-fade { from { opacity: .35; } to { opacity: 1; } }
+@keyframes sheet-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sheet-down { to { opacity: 0; transform: translateY(100%); } }
+@keyframes dialog-out { to { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes tick-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+
+/* Page change, and data replacing a skeleton: a short fade (script adds .fade-in; no slide) */
+.fade-in { animation: page-fade .16s ease-out; }
+
+/* Pressed state on rows and tappable cards (buttons already have it in components.css) */
+.attention-item, .row-menu-item, .chip, .choice-card, .mobile-nav-link { transition: transform .12s ease, background-color .15s, border-color .15s; }
+.attention-item:active, .row-menu-item:active, .chip:active, .choice-card:active, .mobile-nav-link:active { transform: scale(.98); }
+@media (max-width: 767px) {
+    .members-table tbody tr.member-row { transition: transform .12s ease; }
+    .members-table tbody tr.member-row:active { transform: scale(.98); }
+}
+
+/* Dialogs and bottom sheets: the sheet slides up on a phone, a dialog eases in on a larger screen; both leave the same way */
+.modal-root:not(:empty) { animation: fade-in .18s ease-out; }
+.modal { animation: dialog-in .2s cubic-bezier(.2, .8, .2, 1); }
+@media (max-width: 560px) {
+    .modal { animation-name: sheet-up; animation-duration: .22s; }
+}
+.modal-root.is-closing { pointer-events: none; animation: fade-out .18s ease-in forwards; }
+.modal-root.is-closing .modal { animation: dialog-out .18s ease-in forwards; }
+@media (max-width: 560px) {
+    .modal-root.is-closing .modal { animation-name: sheet-down; }
+}
+/* Renew sheets sit at the bottom on any phone-sized screen */
+@media (max-width: 767px) and (min-width: 561px) {
+    .modal-root:has(.renew-sheet) .modal, .modal-root:has(.hold-sheet) .modal { animation-name: sheet-up; animation-duration: .22s; }
+    .modal-root.is-closing:has(.renew-sheet) .modal, .modal-root.is-closing:has(.hold-sheet) .modal { animation-name: sheet-down; }
+}
+
+/* Toasts slide in and fade out */
+.toast { animation: toast-in .2s ease-out; transition: opacity .2s ease; }
+.toast.is-leaving { opacity: 0; }
+body:has(#modal-root .modal) .toast { animation-name: fade-in; }
+
+/* A short success tick: check-in and renewal toasts, "Payment recorded", the renewed sheet */
+.toast:not(.toast-error) .toast-icon, .success-tick { animation: tick-pop .22s cubic-bezier(.2, 1.3, .4, 1) .05s both; }
+h2 > .success-tick { display: inline-grid; width: 1.35em; height: 1.35em; margin-right: 6px; place-items: center; border-radius: 50%; color: #fff; background: var(--leaf); font-size: .8em; vertical-align: .08em; }
+
+/* A row that was renewed or removed fades and shrinks away (script adds .is-leaving, then redraws) */
+.expiring-card, tr.member-row { transition: transform .2s ease, opacity .2s ease; }
+.is-leaving { opacity: 0; transform: translateX(-14px) scale(.97); pointer-events: none; }
+
+/* Skeletons stay still: no shimmer loop */
+.skeleton-item::after, .skeleton-field::after { animation: none; opacity: 0; }
+
+/* prefers-reduced-motion: nothing animates, nothing transitions */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    :is(button, .button):not(:disabled):active, .attention-item:active, .chip:active, tr.member-row:active { transform: none; }
+}

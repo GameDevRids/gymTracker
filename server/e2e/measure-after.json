@@ -1,0 +1,132 @@
+{
+  "Today": {
+    "requests": 12,
+    "usefulMs": 1776,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "GET /api/summary?months=6": 1,
+      "GET /api/account/status": 1,
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/memberships/expiring": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1,
+      "GET /api/payments?page=1&limit=100": 1
+    }
+  },
+  "Members": {
+    "requests": 12,
+    "usefulMs": 1750,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/account/status": 1,
+      "GET /api/memberships/expiring": 1,
+      "GET /api/summary?months=6": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/payments?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1
+    }
+  },
+  "Check-in": {
+    "requests": 12,
+    "usefulMs": 1526,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "GET /api/account/status": 1,
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/memberships/expiring": 1,
+      "GET /api/summary?months=6": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/payments?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1
+    }
+  },
+  "Check-in (poster)": {
+    "requests": 21,
+    "usefulMs": 1438,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "GET /api/account/status": 1,
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/memberships/expiring": 1,
+      "GET /api/summary?months=6": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/payments?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1,
+      "GET /api/attendance?date=2026-12-01": 6,
+      "GET /api/member-devices?status=pending": 3
+    }
+  },
+  "Renewals": {
+    "requests": 12,
+    "usefulMs": 1507,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "GET /api/memberships/expiring": 1,
+      "GET /api/account/status": 1,
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/summary?months=6": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/payments?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1
+    }
+  },
+  "Today (expired token)": {
+    "requests": 13,
+    "usefulMs": 1885,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {
+      "POST /api/auth/refresh": 1,
+      "GET /api/summary?months=6": 1,
+      "GET /api/account/status": 1,
+      "GET /api/members?page=1&limit=100": 1,
+      "GET /api/memberships/expiring": 1,
+      "GET /api/plans?page=1&limit=100&status=active": 1,
+      "GET /api/attendance?from=2026-10-03&to=2026-12-01": 1,
+      "GET /api/message-templates/welcome": 1,
+      "GET /api/message-templates/expiry_reminder": 1,
+      "GET /api/gym-settings/attendance": 1,
+      "GET /api/memberships?page=1&limit=100": 1,
+      "GET /api/gym-settings": 1,
+      "GET /api/payments?page=1&limit=100": 1
+    }
+  },
+  "Tab tour (4 taps)": {
+    "requests": 0,
+    "usefulMs": null,
+    "errors": 0,
+    "errorTexts": [],
+    "byEndpoint": {}
+  }
+}

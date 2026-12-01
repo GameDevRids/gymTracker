@@ -166,6 +166,7 @@ export async function ensureFreshSession({ withinMs = 2 * 60 * 1000 } = {}) {
 
 /** Forgets the in-memory session. The server clears the refresh cookie on logout. */
 export function clearAuthSession() {
+    cache.clear();
     accessToken = "";
     sessionExpiresAt = 0;
     clearTimeout(refreshTimer);
@@ -252,6 +253,17 @@ function waitsForRestore(url) {
         && !url.pathname.startsWith("/api/client-errors");
 }
 
+// GET answers are shared and reused for CACHE_MS: callers asking for the same URL while one request
+// is in flight share it, and a page view within 30 s of the last one reuses the answer. Any
+// successful change (POST, PUT, DELETE: a payment, renewal, check-in) forgets every saved answer, so the
+// next read is fresh. Pollers pass { fresh: true } to always ask the server.
+const CACHE_MS = 30000;
+const cache = new Map();
+const copy = (payload) => (payload && typeof structuredClone === "function" ? structuredClone(payload) : payload);
+export function clearApiCache() {
+    cache.clear();
+}
+
 export const apiClient = {
     async request(path, { method = "GET", body, params = {}, headers = {}, timeoutMs = 15000, responseType = "json" } = {}) {
         const url = new URL(path, `${API_BASE_URL.replace(/\/$/, "")}/`);
@@ -310,7 +322,9 @@ export const apiClient = {
             return payload;
         };
         try {
-            return await send();
+            const payload = await send();
+            if (method !== "GET") cache.clear();
+            return payload;
         } catch (error) {
             if (error?.name === "AbortError") {
                 throw new Error("The API request timed out. Please try again.");
@@ -327,7 +341,17 @@ export const apiClient = {
     },
 
     get(path, options = {}) {
-        return this.request(path, { ...options, method: "GET" });
+        if (options.fresh || options.responseType === "blob" || isAuthEndpoint(path) || path.startsWith("/api/client-errors")) {
+            return this.request(path, { ...options, method: "GET" });
+        }
+        const key = `${path}${JSON.stringify(options.params || {})}`;
+        const hit = cache.get(key);
+        if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise.then(copy);
+        const entry = { at: Date.now(), promise: this.request(path, { ...options, method: "GET" }) };
+        cache.set(key, entry);
+        // A failed read is never reused: the next caller asks again.
+        entry.promise.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
+        return entry.promise.then(copy);
     },
 
     post(path, body, options = {}) {

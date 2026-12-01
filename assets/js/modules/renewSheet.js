@@ -372,7 +372,7 @@ function showSuccess(result) {
     const member = getMember(sheet.memberId);
     const grace = membership.grace_until && Number(membership.grace_days) > 0 ? ` (grace till ${formatDate(membership.grace_until)})` : "";
     body.innerHTML = `<div class="renew-success" role="status">
-        <span class="renew-tick" aria-hidden="true">✓</span>
+        <span class="renew-tick success-tick" aria-hidden="true">✓</span>
         <h3>${escapeHTML(member?.name || "Member")} is renewed</h3>
         <p><strong>${escapeHTML(membership.plan_name)}</strong><br>${escapeHTML(formatDate(membership.start_date))} → ${escapeHTML(formatDate(membership.end_date))}${escapeHTML(grace)}</p>
         <p class="helper-text">${payment ? `${escapeHTML(formatINR(payment.amount))} received · receipt ${escapeHTML(payment.receipt_number)}` : "No payment recorded."}${Number(balance.outstanding) > 0 ? ` · balance due ${escapeHTML(formatINR(balance.outstanding))}` : ""}</p>

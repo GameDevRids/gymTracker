@@ -60,6 +60,14 @@ export function setupMode(steps) {
     return done >= SLIM_AFTER ? "slim" : "full";
 }
 
+/** "3 steps left: Add your UPI ID · Add your gym's phone number · +1 more": the first two by name, then a count. */
+export function slimSummary(steps) {
+    const left = steps.filter((step) => !step.done);
+    const parts = left.slice(0, 2).map((step) => step.title);
+    if (left.length > 2) parts.push(`+${left.length - 2} more`);
+    return `${left.length} step${left.length === 1 ? "" : "s"} left: ${parts.join(" · ")}`;
+}
+
 /** The card, or "" once every step is done, while plans are still loading, or when hidden. */
 export function renderSetupChecklist(summary) {
     if (!summary || plans.status !== "ready" || hiddenFor().includes(state.gym.id || "")) return "";
@@ -69,8 +77,7 @@ export function renderSetupChecklist(summary) {
     if (mode === "hidden") return "";
     if (mode === "slim") {
         const next = steps.find((step) => !step.done);
-        const left = steps.length - done;
-        return `<p class="setup-slim" aria-label="Get started"><span><strong>${left} step${left === 1 ? "" : "s"} left:</strong> ${escapeHTML(next.title)}</span><button class="text-button" type="button" ${stepTarget(next)}>${escapeHTML(next.label)} →</button></p>`;
+        return `<p class="setup-slim" aria-label="Get started"><span>${escapeHTML(slimSummary(steps))}</span><button class="text-button" type="button" ${stepTarget(next)}>${escapeHTML(next.label)} →</button></p>`;
     }
     const items = steps.map((step) => `<li class="setup-step${step.done ? " is-done" : ""}">
         <span class="setup-tick" aria-hidden="true">${step.done ? "✓" : ""}</span>

@@ -73,7 +73,7 @@ test("the Members list draws Renew and the menu in each row, and no row of text 
     assert.match(html, /class="row-menu-button"[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*aria-label="More actions for Riya Shah"/);
     assert.match(html, /role="menu"[^>]*hidden/);
     assert.equal(/class="text-button"[^>]*data-action="(assign-member-plan|record-payment|edit-member)"/.test(html), false, "the four text links are gone");
-    assert.match(html, /<strong>Riya Shah<\/strong><small>GP-101<\/small>/, "name and code share one column");
+    assert.match(html, /<strong>Riya Shah<\/strong><small class="member-code">GP-101<\/small>/, "name and code share one column");
     assert.ok(css.includes('.members-table tbody td[data-label="Phone"] { display: none; }'), "phones show cards without the phone column");
 });
 
