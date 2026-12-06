@@ -142,6 +142,12 @@ app.get("/index.html", (_request, response) => response.sendFile(path.join(proje
 // The page a password-reset email opens; the app reads the link from the address after "#".
 app.get("/reset-password", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
 app.get("/", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
+// The marketing homepage, straight from site/ (its own CSS and JS; /home redirects to /home/).
+// Its notes for whoever edits it (DEPLOY.md) are not served.
+app.use("/home", (request, response, next) => (/\.md$/i.test(request.path) ? response.status(404).json({ error: "Not found." }) : next()));
+app.use("/home", express.static(path.join(projectDir, "site")));
+app.get("/robots.txt", (_request, response) => response.sendFile(path.join(projectDir, "robots.txt")));
+app.get("/sitemap.xml", (_request, response) => response.sendFile(path.join(projectDir, "sitemap.xml")));
 // The draft Privacy Policy and Terms of Service, readable without signing in.
 app.get("/privacy", (_request, response) => response.sendFile(path.join(projectDir, "privacy.html")));
 app.get("/terms", (_request, response) => response.sendFile(path.join(projectDir, "terms.html")));

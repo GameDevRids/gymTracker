@@ -1994,7 +1994,8 @@ async function signOut() {
     } finally {
         clearAuthSession();
         activeSession = null;
-        window.location.reload();
+        // ?signin keeps Sign in on screen: a bare "/" with no session goes to the homepage.
+        window.location.replace(`/?signin${window.location.hash}`);
     }
 }
 // Sign out from the screens before the app: new gym, Terms, and a gym scheduled for deletion.
@@ -2228,7 +2229,7 @@ setUnauthorizedHandler((reason = "session_rejected_in_use") => {
     clearAuthSession();
     activeSession = null;
     saveAuthNotice("Please sign in again.");
-    window.location.reload();
+    window.location.replace(`/?signin${window.location.hash}`);
 });
 /** Records why the app sent this device to Sign in: in Sentry, and on this device for #auth-check. */
 function recordSignIn({ reason, detail = "", kept = readSessionHint()?.kept }) {
@@ -2307,4 +2308,5 @@ function showSavedShell(hint) {
     endBoot();
 }
 
-restoreSessionOnLoad();
+// boot.js is sending a visitor with no session to the homepage: start nothing, ask the server nothing.
+if (!document.documentElement.classList.contains("leaving")) restoreSessionOnLoad();

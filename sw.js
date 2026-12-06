@@ -1,4 +1,4 @@
-const CACHE_NAME = "gympulse-shell-v38";
+const CACHE_NAME = "gympulse-shell-v39";
 const APP_SHELL = [
     "/",
     "/index.html",
@@ -125,6 +125,8 @@ self.addEventListener("fetch", (event) => {
     // The entrance poster page is per phone and per poster: always from the network, never cached
     // (and never stored as the app's /index.html).
     if (url.pathname === "/c" || url.pathname.startsWith("/c/")) return;
+    // The marketing homepage is its own site: always from the network, never stored as the app.
+    if (url.pathname === "/home" || url.pathname.startsWith("/home/")) return;
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
         event.respondWith(fetch(new Request(request, { cache: "no-store" })));

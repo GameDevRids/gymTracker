@@ -1,8 +1,10 @@
 // Everything you are likely to change lives here. Empty strings mean "not given yet":
 // the matching block stays hidden on the page.
 
-// The live app. Every "Sign in", "Create free account", Terms and Privacy link uses this.
-const APP_URL = "https://gym-pulse-fz99.onrender.com";
+// Where the app is. "" = this same host (the homepage ships with the app at /home/). Every
+// "Sign in", Terms and Privacy link uses it. Set a full https:// address only if the homepage moves
+// to its own host (site/DEPLOY.md).
+const APP_URL = "";
 
 const SITE = {
     // TODO: public contact details. WhatsApp: digits only with country code, e.g. 91XXXXXXXXXX.
