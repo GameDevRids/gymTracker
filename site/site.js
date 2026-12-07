@@ -31,10 +31,24 @@
             <p>${plan.limit}</p>
             <ul class="plan-list">${pricing.includes.map((item) => `<li>${item}</li>`).join("")}</ul>
         </article>`).join("");
+    // the price ticks from the old period's number to the new one (at once under reduced motion or on first show)
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const tick = (el, to) => {
+        const from = el.dataset.value === undefined ? to : Number(el.dataset.value);
+        el.dataset.value = to;
+        if (from === to || reduced.matches) { el.textContent = rupees(to); return; }
+        const start = performance.now();
+        const frame = (now) => {
+            const k = Math.min(1, (now - start) / 450);
+            el.textContent = rupees(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+            if (k < 1) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    };
     const show = (period) => {
         pricing.plans.forEach((plan, i) => {
             const card = cards.children[i];
-            card.querySelector("[data-price]").textContent = rupees(plan[period]);
+            tick(card.querySelector("[data-price]"), plan[period]);
             card.querySelector("[data-per]").textContent = plan[period] === 0 ? "" : period === "monthly" ? "a month" : "a year";
         });
         $("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === period)));

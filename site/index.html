@@ -31,13 +31,19 @@
 <link rel="stylesheet" href="assets/layout/layout.css">
 <link rel="stylesheet" href="assets/ui/base.css">
 <link rel="stylesheet" href="assets/page.css">
+<link rel="modulepreload" href="assets/system.js">
+<link rel="modulepreload" href="assets/motion/motion.js">
+<link rel="modulepreload" href="assets/layout/layout.js">
+<link rel="modulepreload" href="assets/home.js">
 <script src="assets/motion/enter.js"></script>
 </head>
 <body>
 <!-- type: software. voice: plain and exact, a gym owner's own words (renewal, dues, register); "you" for the owner.
      deal: hero collage (real app screens), nav centre, close type, footer columns, rhythm surface-pairs,
      buttons arrow, mark: the app's own logo. fonts and colours: the app's own, self-hosted.
-     moment: cursor-spotlight on the hero frame (the dealt scroll moments are out: the brief asks for no scroll scenes). -->
+     motion (website-motion brief): the hero's renewal pulse, CSS scroll reveals, one pinned walkthrough (#walk, GSAP on
+     desktop pointers only; phones get the steps stacked), Lenis on desktop pointers only; everything rests under reduced motion. -->
+<div class="progress" aria-hidden="true"></div>
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
@@ -60,18 +66,39 @@
 </header>
 
 <main id="top">
-  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+  <section class="hero hero--collage hero--pulse" data-enter="off" aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <h1 id="hero-h">Gym management app for small gyms in India</h1>
+        <h1 id="hero-h"><span class="w"><span>Gym</span></span> <span class="w"><span>management</span></span> <span class="w"><span>app</span></span> <span class="w"><span>for</span></span> <span class="w"><span>small</span></span> <span class="w"><span>gyms</span></span> <span class="w"><span>in</span></span> <span class="w"><span>India</span></span></h1>
         <p class="hero__lead">Never lose track of a renewal. See who is due, who still owes fees and who to message today, on the phone you already have.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#contact-details">Request access<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#how">See how it works</a></div>
         <p class="hero__proof">WhatsApp messages in English, Hindi or Marathi.</p>
       </div>
-      <div class="hero__art span-6 start-7" data-moment="cursor-spotlight" data-moment-opts='{"rest": [0.74, 0.2], "radius": 420}'>
-        <div class="ly-piece ly-piece--main shots">
-          <img class="shot" src="img/today-phone.webp" width="640" height="1576" alt="Gymffeine's Today screen for a demo gym: dues, follow-ups and plans expiring this week" fetchpriority="high">
-          <img class="shot" src="img/renewals-phone.webp" width="640" height="1576" loading="lazy" alt="Gymffeine's Renewals screen: a demo member in grace with Renew and Record payment buttons">
+      <div class="hero__art span-6 start-7">
+        <div class="ly-piece ly-piece--main app app--today">
+          <div class="app__head" role="img" aria-label="Gymffeine's Today screen for a demo gym: 10 dues with ₹18,000 outstanding, 27 follow-ups, 3 members in grace and 12 plans expiring this week">
+            <p class="app__title">Good evening</p>
+            <p class="app__sub">Here's what's happening at Demo Gym today.</p>
+            <div class="app__panel">
+              <p class="app__h">Needs attention</p>
+              <ul class="app__rows">
+                <li><b>10</b><span><strong>Dues</strong><small>₹18,000 outstanding</small></span></li>
+                <li><b>27</b><span><strong>Follow-ups</strong><small>Members who may need a nudge</small></span></li>
+                <li><b>3</b><span><strong>In grace</strong><small>Plan ended, grace still running</small></span></li>
+                <li><b>12</b><span><strong>Expiring this week</strong><small>Plans ending within 7 days</small></span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="pulse">
+              <p class="pulse__h" id="pulse-h"><span class="pulse__dot"></span>Due for renewal<button class="pulse__pause" type="button" aria-pressed="false" aria-label="Pause the moving list" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path class="i-pause" d="M3.5 2v8M8.5 2v8"/><path class="i-play" d="M3.5 2v8l6-4z"/></svg></button></p>
+              <div class="pulse__win"><ul class="pulse__list" aria-labelledby="pulse-h">
+                <li><strong>Anvi Gupta</strong><span>Quarterly Fitness · 1 grace day left</span></li>
+                <li><strong>Avni Rao</strong><span>Annual Wellness · 1 grace day left</span></li>
+                <li><strong>Vivaan Patel</strong><span>Expired without renewal</span></li>
+                <li><strong>Ananya Iyer</strong><span>Expired without renewal</span></li>
+                <li><strong>Aarav Sharma</strong><span>Expired without renewal</span></li>
+              </ul></div>
+          </div>
         </div>
       </div>
     </div></div>
@@ -111,6 +138,56 @@
         <li class="card card--open"><h3>App on any phone</h3><p>Install it from Chrome on Android.</p></li>
         <li class="card card--open"><h3>Private to your gym</h3><p>Each gym sees only its own records.</p></li>
       </ul><div class="crop crop--tall wide-only span-6 start-7"><img class="shot" src="img/settings-phone.webp" width="640" height="1576" loading="lazy" alt="The Settings screen: gym details, UPI payments, attendance, renewals, messages and account with data download"></div></div>
+    </div>
+  </section>
+
+  <section class="section statement" id="promise" aria-labelledby="promise-h">
+    <div class="wrap">
+      <h2 id="promise-h" class="statement__line"><span>Never</span> <span>lose</span> <span>track</span> <span>of</span> <span>a</span> <span>renewal.</span></h2>
+    </div>
+  </section>
+
+  <section class="section ground-inverse walk" id="walk" aria-labelledby="walk-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="walk-h">From renewal due to payment recorded</h2></div>
+      <ol class="walk__steps">
+        <li class="walk__step">
+          <div class="walk__text"><span class="step-num">1</span><h3>See who's due</h3><p>Renewals lists every plan ending within 7 days and every member still in grace.</p></div>
+          <div class="walk__screen app" role="img" aria-label="The Renewals screen of a demo gym: 15 expiring soon, and Anvi Gupta in grace with 1 grace day left on Quarterly Fitness">
+            <p class="app__title">Renewals</p>
+            <p class="app__chips"><span class="is-on">Expiring soon <b>15</b></span><span>Follow-ups <b>27</b></span></p>
+            <div class="app__card app__card--grace">
+              <p class="app__who"><span class="app__avatar">A</span>Anvi Gupta</p>
+              <p class="app__tag">In grace · 1 grace day left</p>
+              <dl class="app__facts"><div><dt>Plan</dt><dd>Quarterly Fitness</dd></div><div><dt>Ended</dt><dd>30 Nov 2026</dd></div></dl>
+              <p class="app__btn app__btn--primary">Renew</p>
+              <p class="app__btn">Record payment</p>
+            </div>
+          </div>
+        </li>
+        <li class="walk__step">
+          <div class="walk__text"><span class="step-num">2</span><h3>Send the reminder</h3><p>Tap once and WhatsApp opens with the reminder already written. You check it and send.</p></div>
+          <div class="walk__screen app" role="img" aria-label="A renewal reminder to Anvi Gupta, written by Gymffeine and ready to send in WhatsApp">
+            <p class="app__title">Anvi Gupta</p>
+            <p class="app__sub">Reminder in English</p>
+            <p class="app__bubble">Hi Anvi, your Quarterly Fitness membership is valid till 30 Nov 2026 (grace till 03 Dec 2026). Renew to keep training without a break. We would love to see you again!</p>
+            <p class="app__btn app__btn--primary">Send</p>
+          </div>
+        </li>
+        <li class="walk__step">
+          <div class="walk__text"><span class="step-num">3</span><h3>Collect the payment</h3><p>Record cash, UPI or card against the plan. The receipt is saved and nothing stays due.</p></div>
+          <div class="walk__screen app" role="img" aria-label="Recording a ₹4,800 UPI payment for Anvi Gupta's Quarterly Fitness plan, paid in full">
+            <p class="app__title">Record payment</p>
+            <p class="app__sub">Anvi Gupta · Quarterly Fitness</p>
+            <p class="app__amount">₹<b data-m-count>4,800</b></p>
+            <p class="app__chips"><span>Cash</span><span class="is-on">UPI</span><span>Card</span></p>
+            <div class="app__card app__card--paid">
+              <p class="app__who"><span class="app__tick">✓</span>Nothing is due.</p>
+              <p class="app__sub">Quarterly Fitness: ₹4,800 paid in full.</p>
+            </div>
+          </div>
+        </li>
+      </ol>
     </div>
   </section>
 
@@ -166,13 +243,13 @@
     <div class="wrap">
       <div class="section-head"><h2 id="faq-h">Questions from gym owners</h2></div>
         <div class="faq faq--two">
-          <div class="faq__item"><h3>Is my gym's data safe?</h3><p>It travels over encrypted connections, and each gym can see only its own records.</p></div>
-          <div class="faq__item"><h3>Does Gymffeine keep backups?</h3><p>Not automatic ones yet, so deleted data cannot be recovered. Download your Excel file regularly.</p></div>
-          <div class="faq__item"><h3>Can I take my gym's data if I leave?</h3><p>Yes. Download everything as Excel in Settings. Deleting the gym account erases it after 7 days.</p></div>
-          <div class="faq__item"><h3>Does the app work offline?</h3><p>The app opens offline, but viewing or saving members, payments and check-ins needs a connection.</p></div>
-          <div class="faq__item"><h3>Are WhatsApp reminders to members automatic?</h3><p>Not yet. You tap, WhatsApp opens with the message ready, and you send it. Automatic reminders, coming soon.</p></div>
-          <div class="faq__item"><h3>Which languages does the app support?</h3><p>WhatsApp messages and the main screen labels come in English, Hindi or Marathi, one per gym.</p></div>
-          <div class="faq__item"><h3>How does my gym get an account?</h3><p>Gymffeine is in beta and accounts are opened by invitation.</p></div>
+          <details class="faq__item"><summary><h3>Is my gym's data safe?</h3></summary><p>It travels over encrypted connections, and each gym can see only its own records.</p></details>
+          <details class="faq__item"><summary><h3>Does Gymffeine keep backups?</h3></summary><p>Not automatic ones yet, so deleted data cannot be recovered. Download your Excel file regularly.</p></details>
+          <details class="faq__item"><summary><h3>Can I take my gym's data if I leave?</h3></summary><p>Yes. Download everything as Excel in Settings. Deleting the gym account erases it after 7 days.</p></details>
+          <details class="faq__item"><summary><h3>Does the app work offline?</h3></summary><p>The app opens offline, but viewing or saving members, payments and check-ins needs a connection.</p></details>
+          <details class="faq__item"><summary><h3>Are WhatsApp reminders to members automatic?</h3></summary><p>Not yet. You tap, WhatsApp opens with the message ready, and you send it. Automatic reminders, coming soon.</p></details>
+          <details class="faq__item"><summary><h3>Which languages does the app support?</h3></summary><p>WhatsApp messages and the main screen labels come in English, Hindi or Marathi, one per gym.</p></details>
+          <details class="faq__item"><summary><h3>How does my gym get an account?</h3></summary><p>Gymffeine is in beta and accounts are opened by invitation.</p></details>
         </div>
     </div>
   </section>
@@ -205,8 +282,6 @@
 
 <script src="config.js"></script>
 <script src="site.js"></script>
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/start.js"></script>
 </body>
 </html>
