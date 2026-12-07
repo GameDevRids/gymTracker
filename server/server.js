@@ -6,7 +6,7 @@ import compression from "compression";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { httpLogger, logger } from "./config/logger.js";
-import { captureException } from "./config/monitoring.js";
+import { captureException, flushMonitoring } from "./config/monitoring.js";
 import databaseRouter from "./routes/database.js";
 import membersRouter from "./routes/members.js";
 import plansRouter from "./routes/plans.js";
@@ -29,7 +29,7 @@ import authRouter from "./routes/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { requireDemoAuth } from "./middleware/demoAuth.js";
 import { createAuthRateLimit, createRefreshRateLimit } from "./middleware/authRateLimit.js";
-import { supabaseClient, supabaseConfigured } from "./config/database.js";
+import { supabaseClient, supabaseConfigured, supabaseConfigurationError } from "./config/database.js";
 import { whatsappConfig } from "./config/whatsappConfig.js";
 import { resolveListenAddress } from "./config/listen.js";
 
@@ -39,6 +39,8 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const currentFile = fileURLToPath(import.meta.url);
 const projectDir = path.resolve(currentDir, "..");
 const allowedOrigins = new Set(whatsappConfig.allowedOrigins);
+// Not fatal: the API answers 503 naming the variable, and /health still works.
+if (supabaseConfigurationError) logger.warn(`Database not configured: ${supabaseConfigurationError}`);
 
 /** The Supabase project's origin, where member photos' signed URLs point; "" if not configured. */
 export function photoImageOrigin(value = process.env.SUPABASE_URL) {
@@ -168,11 +170,13 @@ app.get("/health/db", async (_request, response) => {
     }
 });
 app.use((_request, response) => response.status(404).json({ error: "Not found." }));
-app.use((error, _request, response, _next) => {
+app.use(async (error, _request, response, _next) => {
     const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
     if (status === 500) {
         logger.error({ err: error }, "Request failed.");
         captureException(error);
+        // Vercel may freeze the function once the response is sent, before Sentry has sent.
+        if (process.env.VERCEL) await flushMonitoring();
     }
     response.status(status).json({ error: status === 500 ? "The server could not process this request." : error.message });
 });
@@ -204,6 +208,9 @@ function startServer() {
     return server;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
+// Vercel imports the app and serves it itself; Render and local runs start it with node server.js.
+if (!process.env.VERCEL && process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
     startServer();
 }
+
+export default app;
