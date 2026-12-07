@@ -2,11 +2,14 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { createAuthRateLimit } from "../middleware/authRateLimit.js";
+import { createMigratedDatabase } from "./helpers/database.js";
+import { pgRpcClient } from "./helpers/pgRpc.js";
 
 test("auth rate limiter allows ten requests per IP and blocks the eleventh", async () => {
     const app = express();
     app.set("trust proxy", 1);
-    app.post("/auth", createAuthRateLimit(), (_request, response) => response.sendStatus(200));
+    const client = pgRpcClient(await createMigratedDatabase());
+    app.post("/auth", createAuthRateLimit({ client }), (_request, response) => response.sendStatus(200));
     const server = app.listen(0, "127.0.0.1");
     await new Promise((resolve, reject) => {
         server.once("listening", resolve);

@@ -4,6 +4,7 @@ import { supabaseClient } from "../config/database.js";
 import { graphEndpoint, isCloudApiConfigured, whatsappConfig } from "../config/whatsappConfig.js";
 
 const router = express.Router();
+// shortcut: kept in memory, so empty after a restart and different per instance on serverless hosts; read whatsapp_messages instead if the recent list matters there.
 const messageLog = [];
 const MESSAGE_LOG_LIMIT = 500;
 const deliveryRank = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 };

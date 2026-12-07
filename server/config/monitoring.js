@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { maskPath, scrubText, scrubValue } from "./scrub.js";
 
 let sentry = null;
+// True once an event was captured and not yet flushed (see flushQueued).
+let queued = false;
 
 const scrub = (value) => scrubText(value, { quotes: true });
 
@@ -100,7 +102,9 @@ export function monitoringEnabled() {
 }
 
 export function captureException(error, { tags } = {}) {
-    sentry?.captureException(error, tags ? { tags } : undefined);
+    if (!sentry) return;
+    sentry.captureException(error, tags ? { tags } : undefined);
+    queued = true;
 }
 
 /** A browser error relayed by POST /api/client-errors (already size-checked). */
@@ -114,6 +118,7 @@ export function captureClientError({ message, stack, source, view, version }) {
         extra: { stack: stack || "", source: source || "" },
         ...(version ? { release: `gympulse-web@${version}` } : {})
     });
+    queued = true;
 }
 
 /** A breadcrumb on the current request's Sentry scope (scrubbed like every other breadcrumb). */
@@ -137,10 +142,18 @@ export function captureSignInShown({ reason, detail, kept, version }) {
         tags: { side: "frontend", signin_reason: reason, ...(detail ? { signin_detail: detail } : {}), ...(kept ? { signin_kept: kept } : {}) },
         ...(version ? { release: `gympulse-web@${version}` } : {})
     });
+    queued = true;
 }
 
 export async function flushMonitoring(timeout = 2000) {
     if (sentry) await sentry.flush(timeout);
+}
+
+/** Sends captured events now, if any are waiting; quick when there are none. */
+export async function flushQueued(timeout = 2000) {
+    if (!queued) return;
+    queued = false;
+    await flushMonitoring(timeout);
 }
 
 await initMonitoring();

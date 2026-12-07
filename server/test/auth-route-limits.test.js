@@ -1,10 +1,15 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { createMigratedDatabase } from "./helpers/database.js";
+import { startFakePostgrest } from "./helpers/pgRpc.js";
 
+// Sign-in and refresh attempts are counted by migration 028's function (PGlite behind a fake
+// PostgREST); every other Supabase request gets a 404.
+const postgrest = await startFakePostgrest(await createMigratedDatabase());
 process.env.NODE_ENV = "test";
 process.env.HOST = "127.0.0.1";
-process.env.SUPABASE_URL = "https://your-project.supabase.co";
-process.env.SUPABASE_SERVICE_ROLE_KEY = "your_service_role_key";
+process.env.SUPABASE_URL = postgrest.url;
+process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
 delete process.env.DEMO_PASSWORD;
 
 const { app } = await import("../server.js");
@@ -22,9 +27,10 @@ before(async () => {
 
 after(async () => {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await postgrest.close();
 });
 
-// Invalid bodies are rejected by validation before any Supabase call, so these never reach the network.
+// Invalid bodies are rejected by validation before any Supabase sign-in call; only the attempt counter is reached.
 async function post(path, ip) {
     return fetch(`${baseUrl}${path}`, {
         method: "POST",

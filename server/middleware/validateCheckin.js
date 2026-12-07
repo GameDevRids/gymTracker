@@ -2,6 +2,9 @@ import { z } from "zod";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { CHECKIN_METHODS, MAX_GRACE_DAYS } from "../../assets/js/checkin.js";
 import { DEVICE_SECRET_PATTERN, hashDeviceSecret } from "../services/entranceService.js";
+import { supabaseClient } from "../config/database.js";
+import { logger } from "../config/logger.js";
+import { hashKey, recordHit } from "../services/rateLimitStore.js";
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
@@ -107,6 +110,7 @@ function limiter(options, keyGenerator, message) {
     });
 }
 
+// shortcut: these check-in limits are counted in memory, so per instance on serverless hosts; move to SupabaseRateLimitStore if abused there.
 export function createEntranceLimits(limits = ENTRANCE_LIMITS) {
     const busy = "Too many tries. Please wait a few minutes and try again.";
     return {
@@ -124,31 +128,21 @@ export function createEntranceLimits(limits = ENTRANCE_LIMITS) {
 
 /**
  * Locks a mobile number for 15 minutes after 5 attempts. Counted for every number, member or
- * not, so the lock itself says nothing about who is a member. Kept in memory: one instance.
+ * not, so the lock itself says nothing about who is a member. Counted in Supabase (migration
+ * 028, number hashed) so it survives restarts; if the database cannot be reached the attempt
+ * is refused, so an outage cannot switch the lock off.
  */
-export function createNumberLockout({ attempts = 5, windowMs = 15 * 60 * 1000, lockMs = 15 * 60 * 1000 } = {}) {
-    const entries = new Map();
-    function prune(now) {
-        if (entries.size < 5000) return;
-        for (const [key, entry] of entries) {
-            if (entry.lockedUntil <= now && now - entry.firstAt > windowMs) entries.delete(key);
-        }
-    }
+export function createNumberLockout({ client = supabaseClient, attempts = 5, windowMs = 15 * 60 * 1000, lockMs = 15 * 60 * 1000 } = {}) {
     return {
-        /** Counts an attempt; returns false when the number is locked. */
-        attempt(number, now = Date.now()) {
-            prune(now);
-            const key = String(number);
-            let entry = entries.get(key);
-            if (entry?.lockedUntil > now) return false;
-            if (!entry || now - entry.firstAt > windowMs || entry.lockedUntil) entry = { count: 0, firstAt: now, lockedUntil: 0 };
-            entry.count += 1;
-            if (entry.count >= attempts) entry.lockedUntil = now + lockMs;
-            entries.set(key, entry);
-            return true;
-        },
-        isLocked(number, now = Date.now()) {
-            return (entries.get(String(number))?.lockedUntil || 0) > now;
+        /** Counts an attempt; resolves false when the number is locked (or cannot be checked). */
+        async attempt(number) {
+            try {
+                const { hits } = await recordHit(client, hashKey("number", number), { windowMs, lockAfter: attempts, lockMs });
+                return hits <= attempts;
+            } catch (error) {
+                logger.error({ err: error }, "Mobile number lockout check failed; refusing the attempt.");
+                return false;
+            }
         }
     };
 }

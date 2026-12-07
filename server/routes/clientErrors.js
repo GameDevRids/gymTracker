@@ -1,6 +1,6 @@
 import express from "express";
 import { z } from "zod";
-import { captureClientError, captureSignInShown, flushMonitoring } from "../config/monitoring.js";
+import { captureClientError, captureSignInShown } from "../config/monitoring.js";
 import { createLimit } from "../middleware/authRateLimit.js";
 
 // Errors from the app in the browser, passed on to Sentry (the page may only talk to its own
@@ -35,17 +35,14 @@ const signInSchema = z.object({
 export function createClientErrorsRouter({ capture = captureClientError, captureSignIn = captureSignInShown } = {}) {
     const router = express.Router();
     const limit = createLimit(30, "Too many error reports.");
-    router.post("/sign-in", limit, async (request, response) => {
+    router.post("/sign-in", limit, (request, response) => {
         const parsed = signInSchema.safeParse(request.body);
         if (parsed.success) captureSignIn(parsed.data);
-        // Vercel may freeze the function once the response is sent, before Sentry has sent.
-        if (parsed.success && process.env.VERCEL) await flushMonitoring();
         response.status(204).end();
     });
-    router.post("/", limit, async (request, response) => {
+    router.post("/", limit, (request, response) => {
         const parsed = reportSchema.safeParse(request.body);
         if (parsed.success) capture(parsed.data);
-        if (parsed.success && process.env.VERCEL) await flushMonitoring();
         // Always the same short answer: the page does not wait on, or learn anything from, it.
         response.status(204).end();
     });

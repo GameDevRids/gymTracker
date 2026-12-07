@@ -57,6 +57,7 @@ export function validateAttendanceImport(request, response, next) {
 // Wi-Fi shares one IP. A busy entrance manages far fewer than 60 scans a minute per device.
 export const SCAN_RATE_LIMIT = { windowMs: 60 * 1000, limit: 60 };
 
+// shortcut: counted in memory, so per instance on serverless hosts; move to SupabaseRateLimitStore if abused there.
 export function createScanRateLimit(options = SCAN_RATE_LIMIT) {
     return rateLimit({
         ...options,

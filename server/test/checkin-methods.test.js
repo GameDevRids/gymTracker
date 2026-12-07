@@ -12,6 +12,15 @@ import { createEntranceLimits, createNumberLockout, validateCheckinSettings } fr
 import { requireOwner } from "../middleware/requireOwner.js";
 import { distanceMeters, normalizeIndianMobile, withinRadius } from "../../assets/js/checkin.js";
 import { checkInDecision } from "../../assets/js/memberStatus.js";
+import { createMigratedDatabase } from "./helpers/database.js";
+import { pgRpcClient } from "./helpers/pgRpc.js";
+
+// The mobile-number lockout is counted by migration 028's function, here in PGlite.
+const lockDb = await createMigratedDatabase();
+const freshLockout = async () => {
+    await lockDb.exec("DELETE FROM public.rate_limit_hits");
+    return createNumberLockout({ client: pgRpcClient(lockDb) });
+};
 
 // 07:42 IST on 12 Nov 2026.
 const morning = new Date("2026-11-12T02:12:00Z");
@@ -223,7 +232,7 @@ async function startEntrance(db, options = {}) {
     const app = express();
     app.set("trust proxy", 1);
     app.use(express.json());
-    app.use("/c", createEntranceRouter({ client: db, minLinkMs: 120, now: () => morning, ...options }));
+    app.use("/c", createEntranceRouter({ client: db, minLinkMs: 120, now: () => morning, lockout: await freshLockout(), ...options }));
     const server = app.listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -366,13 +375,13 @@ test("a revoked phone is told so; any number entered afterwards shows the same w
 });
 
 test("a number is locked for 15 minutes after 5 attempts, member or not", async () => {
-    let clock = 1_000_000;
-    const lockout = createNumberLockout();
-    for (let attempt = 1; attempt <= 5; attempt += 1) assert.equal(lockout.attempt("9876543210", clock), true, `attempt ${attempt}`);
-    assert.equal(lockout.attempt("9876543210", clock + 1000), false);
-    assert.equal(lockout.attempt("9000000001", clock + 1000), true, "other numbers are not affected");
-    clock += 15 * 60 * 1000 + 1;
-    assert.equal(lockout.attempt("9876543210", clock), true, "unlocked after 15 minutes");
+    const lockout = await freshLockout();
+    for (let attempt = 1; attempt <= 5; attempt += 1) assert.equal(await lockout.attempt("9876543210"), true, `attempt ${attempt}`);
+    assert.equal(await lockout.attempt("9876543210"), false);
+    assert.equal(await lockout.attempt("9000000001"), true, "other numbers are not affected");
+    // 15 minutes later: the lock's end is now in the past.
+    await lockDb.exec("UPDATE public.rate_limit_hits SET expires_at = now() - interval '1 second'");
+    assert.equal(await lockout.attempt("9876543210"), true, "unlocked after 15 minutes");
 
     const db = posterDb();
     const token = gymOf(db, gymA).entrance_token;

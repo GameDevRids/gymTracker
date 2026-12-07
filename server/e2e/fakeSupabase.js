@@ -71,6 +71,8 @@ export async function startFakeSupabase({ reuseIntervalMs = 1000 } = {}) {
 
     function rest(request, response, url) {
         const table = url.pathname.replace(/^\/rest\/v1\//, "");
+        // Sign-in and refresh limits (migration 028): always the first attempt.
+        if (table === "rpc/gympulse_rate_limit_hit") return send(response, 200, [{ hits: 1, reset_at: new Date(Date.now() + 900000).toISOString() }]);
         let rows = [];
         if (table === "gym_users") rows = [{ gym_id: GYM.id, user_id: USER.id, role: "owner", gyms: GYM }];
         if (table === "gyms") rows = [GYM];
