@@ -25,7 +25,7 @@
     const rupees = (amount) => "₹" + amount.toLocaleString("en-IN");
     const cards = document.getElementById("plans-list");
     cards.innerHTML = pricing.plans.map((plan) => `
-        <article class="card card--plan span-4">
+        <article class="card card--plan span-${12 / pricing.plans.length}">
             <h3>${plan.name} plan</h3>
             <p class="price"><span class="t-stat" data-price></span> <span class="muted" data-per></span></p>
             <p>${plan.limit}</p>
