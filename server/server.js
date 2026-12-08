@@ -53,6 +53,26 @@ export function photoImageOrigin(value = process.env.SUPABASE_URL) {
     }
 }
 
+export const CANONICAL_ORIGIN = "https://gymffeine.in";
+// Old public addresses: pages move to gymffeine.in for good. The API and the entrance pages stay
+// (a 301 breaks a POST, and cron jobs, Meta's webhook and printed QR posters may use the old host).
+const MOVED_HOSTS = new Set(["gym-tracker-fawn-rho.vercel.app", "www.gymffeine.in"]);
+const STAYS_ON_HOST = /^\/(api|c)(\/|$)/;
+
+/** 301s old hosts to gymffeine.in; marks the API, entrance pages and any other host noindex. */
+export function canonicalHost(request, response, next) {
+    const hostname = String(request.hostname || "").toLowerCase();
+    const stays = STAYS_ON_HOST.test(request.path);
+    if (MOVED_HOSTS.has(hostname) && !stays && (request.method === "GET" || request.method === "HEAD")) {
+        return response.redirect(301, CANONICAL_ORIGIN + request.originalUrl);
+    }
+    // Vercel previews, Render, and the old hosts' API: reachable, never in search.
+    if (stays || MOVED_HOSTS.has(hostname) || /\.(vercel\.app|onrender\.com)$/.test(hostname)) {
+        response.setHeader("X-Robots-Tag", "noindex");
+    }
+    return next();
+}
+
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 // Vercel may freeze the function as soon as the response ends, so Sentry events captured during
@@ -68,6 +88,7 @@ if (process.env.VERCEL) {
     });
 }
 app.use(httpLogger);
+app.use(canonicalHost);
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
@@ -160,14 +181,41 @@ app.get("/sw.js", (_request, response) => {
     response.setHeader("Service-Worker-Allowed", "/");
     response.sendFile(path.join(projectDir, "sw.js"));
 });
-app.get("/index.html", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
+const siteDir = path.join(projectDir, "site");
+/** The "?..." part of the address, or "". */
+const queryOf = (request) => {
+    const at = request.originalUrl.indexOf("?");
+    return at === -1 ? "" : request.originalUrl.slice(at);
+};
+/** Pages get the homepage's 404 page; the API and anything else get JSON. Both are status 404. */
+const notFound = (request, response) => {
+    if (request.method === "GET" && !STAYS_ON_HOST.test(request.path) && request.accepts(["json", "html"]) === "html") {
+        return response.status(404).sendFile(path.join(siteDir, "404.html"));
+    }
+    return response.status(404).json({ error: "Not found." });
+};
+/** The app's single page: never in search. */
+const sendApp = (_request, response) => {
+    response.setHeader("X-Robots-Tag", "noindex");
+    response.sendFile(path.join(projectDir, "index.html"));
+};
+app.get("/index.html", sendApp);
 // The page a password-reset email opens; the app reads the link from the address after "#".
-app.get("/reset-password", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
-app.get("/", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
-// The marketing homepage, straight from site/ (its own CSS and JS; /home redirects to /home/).
-// Its notes for whoever edits it (DEPLOY.md) are not served.
-app.use("/home", (request, response, next) => (/\.md$/i.test(request.path) ? response.status(404).json({ error: "Not found." }) : next()));
-app.use("/home", express.static(path.join(projectDir, "site")));
+app.get("/reset-password", sendApp);
+// The app. /app/ would break its relative asset paths, so it goes to /app.
+app.get("/app", (request, response) => (request.path === "/app" ? sendApp(request, response) : response.redirect(301, `/app${queryOf(request)}`)));
+// Links the app used to own on "/" (Sign in, sign-up and confirm-email links) still open it.
+const APP_QUERY_KEYS = new Set(["signin", "signup", "app", "code", "token_hash", "type", "error", "error_code", "error_description"]);
+// The homepage, as real HTML for everyone; site/owner.js sends a signed-in owner on to /app.
+app.get("/", (request, response) => {
+    if (Object.keys(request.query).some((key) => APP_QUERY_KEYS.has(key))) return response.redirect(302, `/app${queryOf(request)}`);
+    return response.sendFile(path.join(siteDir, "index.html"));
+});
+// The homepage used to live at /home/; its files (CSS, JS, images, share.jpg) still do.
+app.get(["/home", "/home/index.html"], (request, response) => response.redirect(301, `/${queryOf(request)}`));
+// Its notes for whoever edits it (DEPLOY.md) and its 404 page are not served as pages here.
+app.use("/home", (request, response, next) => (/\.md$|^\/404\.html$/i.test(request.path) ? notFound(request, response) : next()));
+app.use("/home", express.static(siteDir, { index: false, redirect: false }));
 app.get("/robots.txt", (_request, response) => response.sendFile(path.join(projectDir, "robots.txt")));
 app.get("/sitemap.xml", (_request, response) => response.sendFile(path.join(projectDir, "sitemap.xml")));
 // The draft Privacy Policy and Terms of Service, readable without signing in.
@@ -189,7 +237,7 @@ app.get("/health/db", async (_request, response) => {
         return response.status(503).json({ status: "error", message: "Database unavailable." });
     }
 });
-app.use((_request, response) => response.status(404).json({ error: "Not found." }));
+app.use(notFound);
 app.use((error, _request, response, _next) => {
     const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
     if (status === 500) {

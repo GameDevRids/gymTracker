@@ -1,17 +1,22 @@
 # The Gymffeine homepage
 
 A plain static site: no framework and no build step. It ships with the app: the app's Express
-server serves this folder at `/home/` on Render, so there is nothing separate to deploy. Push the
-app as usual and the homepage goes with it.
+server serves this page at `/` (the canonical address is `https://gymffeine.in/`) and this
+folder's files at `/home/`, so there is nothing separate to deploy. Push the app as usual and
+the homepage goes with it.
 
-- A visitor to `/` with no saved session is sent to `/home/` by the app's `assets/js/boot.js`.
-  Signed-in owners, the installed app, and any link with `?` or `#` (for example `/?signin`) open
-  the app instead.
-- "Sign in" opens `/?signin`. "Request access" goes to the Contact block, since accounts are
+- `/` is the homepage as real HTML for everyone, search engines included. `owner.js` sends a
+  signed-in owner, the installed app, or a sign-in link's answer after `#` on to the app at `/app`.
+- Links that used to open the app on `/` (`/?signin`, `/?signup`, confirm links with `?code=`)
+  are sent to `/app` by the server. The old `/home/` address redirects permanently to `/`.
+- Every file this page loads is under `/home/` (`/assets/` is the app's). Use `/home/...`
+  paths in the HTML; module scripts load their neighbours relative to themselves.
+- "Sign in" opens `/app?signin`. "Request access" goes to the Contact block, since accounts are
   opened by invitation (the app has no sign-up screen).
-- The homepage loads none of the app's CSS or JS, and the app's service worker leaves `/home/`
-  to the network. Everything here is self-hosted and has no inline script or style, because the
-  app's Content Security Policy forbids them. Keep it that way when you edit.
+- The homepage loads none of the app's CSS or JS, and the app's service worker leaves it to the
+  network. Everything here is self-hosted and has no inline script or style, because the app's
+  Content Security Policy forbids them (the JSON-LD data block is not a script that runs). Keep it that way.
+- `404.html` is the page the server sends, with status 404, for any unknown page address.
 
 ## Before you publish
 
@@ -22,29 +27,13 @@ app as usual and the homepage goes with it.
    "Planned prices, not final". Set `pricing.noSetupFeeCancelAnytime: true` only if both are true.
 3. Fill in the highlighted blanks in the app's `terms.html` and `privacy.html`. The homepage links to them.
 
-## The address (canonical, sharing image, sitemap)
+## The address
 
-If the app's address changes, run this once with the new homepage address, then commit:
-
-```
-node tools/site-url.mjs https://YOUR-APP-ADDRESS/home/
-```
-
-It writes the canonical link and sharing image into `site/index.html`, and the app's root
-`robots.txt` and `sitemap.xml`.
-
-## Later: the homepage on its own domain
-
-If you want the homepage at, say, `https://gymffeine.in/` and the app elsewhere:
-
-1. In Render: **New** > **Static Site** on this repository, **Publish Directory** `site`, no build command.
-2. Add the custom domain there (**Settings** > **Custom Domains**) and create the DNS records it shows.
-3. In `site/config.js`, set `APP_URL` to the app's full `https://` address, so Sign in, Terms and
-   Privacy point at it.
-4. Run `node tools/site-url.mjs https://gymffeine.in/` and put a `robots.txt` and `sitemap.xml` in
-   `site/` for that host.
-5. In the app, change `gymffeineHomeRedirect` in `assets/js/boot.js` to send visitors to the new
-   address, and remove the `/home` lines from `server/server.js` and `sw.js`.
+The public address is fixed at `https://gymffeine.in`: `CANONICAL_ORIGIN` in `server/server.js`,
+the canonical link and sharing image in `index.html`, and the root `robots.txt` and `sitemap.xml`.
+The server permanently redirects `www.gymffeine.in` and the old `gym-tracker-fawn-rho.vercel.app`
+pages there (not `/api` or `/c`), and marks other `*.vercel.app` / `*.onrender.com` hosts noindex.
+When you add a public page, add it to `sitemap.xml` with its `lastmod`.
 
 ## Updating screenshots
 

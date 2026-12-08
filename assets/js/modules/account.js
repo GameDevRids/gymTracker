@@ -127,7 +127,7 @@ async function submitResetPassword(form) {
             });
             recoveryToken = "";
             form.reset();
-            window.history.replaceState(null, "", "/");
+            window.history.replaceState(null, "", "/app");
             showAuthForm("login", { message: result.message || "Your password was changed. Sign in with the new password.", kind: "success" });
         } catch (error) {
             if (/expired|already used/i.test(error.message || "")) {
@@ -166,7 +166,7 @@ export function bindAuthPasswordLinks() {
     for (const button of document.querySelectorAll("[data-auth-back]")) {
         button.addEventListener("click", () => {
             recoveryToken = "";
-            if (window.location.pathname === "/reset-password") window.history.replaceState(null, "", "/");
+            if (window.location.pathname === "/reset-password") window.history.replaceState(null, "", "/app");
             showAuthForm("login");
         });
     }

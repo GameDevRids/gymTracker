@@ -76,7 +76,7 @@ function magnetic() {
 /* ---------------------------------------------------------------- desktop: Lenis and the pinned walkthrough */
 const load = (src) => new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = src;
+    script.src = new URL(src, import.meta.url).href; // relative to this file: the page is at /, its files at /home/
     script.onload = resolve;
     script.onerror = () => reject(new Error(`home.js: ${src} did not load`));
     document.head.append(script);
@@ -114,8 +114,8 @@ function walkthrough() {
 async function desktopOnly() {
     // shortcut: decided once at load; a window resized across 1024px keeps what it started with until reload
     if (!desktop.matches || reduced.matches) return;
-    await Promise.all([load('assets/vendor/lenis.min.js'), load('assets/vendor/gsap.min.js')]);
-    await load('assets/vendor/ScrollTrigger.min.js');
+    await Promise.all([load('vendor/lenis.min.js'), load('vendor/gsap.min.js')]);
+    await load('vendor/ScrollTrigger.min.js');
     const { gsap, ScrollTrigger, Lenis } = window;
     gsap.registerPlugin(ScrollTrigger);
     // anchors stay native (no Lenis anchors): the jump, the address and the focus move as the browser does them

@@ -73,7 +73,7 @@ test("expiring membership API requires authentication", async () => {
 });
 
 test("frontend HTML and static assets load with the expected content security policy", async () => {
-    const response = await fetch(baseUrl);
+    const response = await fetch(`${baseUrl}/app`);
     assert.equal(response.status, 200);
     const policy = response.headers.get("content-security-policy");
     assert.match(policy, /script-src 'self'/);
@@ -99,7 +99,7 @@ test("frontend HTML and static assets load with the expected content security po
     const workerResponse = await fetch(`${baseUrl}/sw.js`);
     assert.equal(workerResponse.status, 200);
     const workerSource = await workerResponse.text();
-    assert.match(workerSource, /gympulse-shell-v41/);
+    assert.match(workerSource, /gympulse-shell-v42/);
     // Member photos (signed Storage URLs and the photo API) are never cached by the worker.
     assert.match(workerSource, /if \(isMemberPhoto\(url\)\) return;/);
     assert.match(workerSource, /fetch\(new Request\(request, \{ cache: "no-cache" \}\)\)[\s\S]*?cache\.put\(url\.pathname, copy\)/);

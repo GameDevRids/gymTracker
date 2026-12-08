@@ -3,4 +3,4 @@ Disallow: /api/
 Disallow: /c/
 Allow: /
 
-Sitemap: https://gym-pulse-fz99.onrender.com/sitemap.xml
+Sitemap: https://gymffeine.in/sitemap.xml

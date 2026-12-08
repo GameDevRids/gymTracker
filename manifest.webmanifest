@@ -2,7 +2,7 @@
   "name": "Gymffeine",
   "short_name": "Gymffeine",
   "description": "Manage your gym's members, renewals, payments and check-ins.",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1E2D3A",

@@ -1,6 +1,6 @@
-const CACHE_NAME = "gympulse-shell-v41";
+const CACHE_NAME = "gympulse-shell-v42";
 const APP_SHELL = [
-    "/",
+    "/app",
     "/index.html",
     "/manifest.webmanifest",
     "/assets/css/styles.css",
@@ -99,6 +99,8 @@ const APP_SHELL = [
     "/assets/icons/mark-on-light.svg"
 ];
 
+const APP_PAGES = ["/app", "/index.html", "/reset-password"];
+
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
     self.skipWaiting();
@@ -128,14 +130,15 @@ self.addEventListener("fetch", (event) => {
     // The entrance poster page is per phone and per poster: always from the network, never cached
     // (and never stored as the app's /index.html).
     if (url.pathname === "/c" || url.pathname.startsWith("/c/")) return;
-    // The marketing homepage is its own site: always from the network, never stored as the app.
-    if (url.pathname === "/home" || url.pathname.startsWith("/home/")) return;
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
         event.respondWith(fetch(new Request(request, { cache: "no-store" })));
         return;
     }
 
+    // Only the app's own pages are kept for offline. The homepage at /, its files under /home/ and the
+    // public pages always come from the network and are never stored as the app.
+    if (request.mode === "navigate" && !APP_PAGES.includes(url.pathname)) return;
     if (request.mode === "navigate") {
         event.respondWith(fetch(request)
             .then((response) => {

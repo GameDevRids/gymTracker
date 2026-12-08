@@ -1,7 +1,7 @@
 // Everything you are likely to change lives here. Empty strings mean "not given yet":
 // the matching block stays hidden on the page.
 
-// Where the app is. "" = this same host (the homepage ships with the app at /home/). Every
+// Where the app is. "" = this same host (the homepage is at /, the app at /app). Every
 // "Sign in", Terms and Privacy link uses it. Set a full https:// address only if the homepage moves
 // to its own host (site/DEPLOY.md).
 const APP_URL = "";
