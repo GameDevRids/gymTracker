@@ -45,7 +45,8 @@ function hasValidBasicAuth(header, password) {
 
 export function requireDemoAuth(password = process.env.DEMO_PASSWORD, { now = () => Date.now() } = {}) {
     return (request, response, next) => {
-        if (!password || request.path === "/health") return next();
+        // /api/internal/ has its own secret (X-Cron-Secret); the scheduler cannot send this password.
+        if (!password || request.path === "/health" || request.path.startsWith("/api/internal/")) return next();
 
         if (isValidDemoCookie(readCookie(request, DEMO_COOKIE_NAME), password, now())) return next();
 

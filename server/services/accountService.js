@@ -1,5 +1,6 @@
 import { supabaseClient } from "../config/database.js";
 import { purgeOldEnquiries } from "./enquiriesService.js";
+import { purgeExpiredRateLimits } from "./rateLimitStore.js";
 import { logger } from "../config/logger.js";
 import { captureException } from "../config/monitoring.js";
 import { GYM_DELETION_GRACE_DAYS, TERMS_VERSION } from "../../assets/js/legal.js";
@@ -215,6 +216,8 @@ export async function purgeDueGyms(client = supabaseClient, { limit = 5 } = {}) 
             erased += 1;
             logger.info({ action: "gym erased", ...result }, "A deleted gym's data was erased.");
         } catch (eraseError) {
+            // Another run (the hourly timer and the daily call at once) erased it first.
+            if (eraseError.code === "P0002") continue;
             logger.error({ err: eraseError }, "A deleted gym could not be erased; the next sweep will try again.");
             captureException(eraseError, { tags: { area: "gym-deletion" } });
         }
@@ -223,12 +226,26 @@ export async function purgeDueGyms(client = supabaseClient, { limit = 5 } = {}) 
 }
 
 /**
- * Runs the sweep shortly after start and then every hour. Returns a function that stops it. The same
- * hourly run deletes enquiries that did not join and have not changed for 90 days (migration 024), so
- * that happens even in a gym where nobody opens the Enquiries page.
+ * The maintenance run: erases gyms whose 7 days have passed, deletes enquiries that did not join
+ * and have not changed for 90 days (migration 024), and removes expired rate limit counters
+ * (migration 028). Safe to run twice or at once: each step only removes what is still due.
+ * Returns counts only. Never throws.
+ */
+export async function runMaintenance(client = supabaseClient) {
+    const [gyms, enquiries, rateLimits] = await Promise.all([
+        purgeDueGyms(client).catch(() => ({ erased: 0 })),
+        purgeOldEnquiries(null, client).catch(() => 0),
+        purgeExpiredRateLimits(client)
+    ]);
+    return { gyms_erased: gyms.erased, enquiries_deleted: enquiries, rate_limit_rows_deleted: rateLimits };
+}
+
+/**
+ * Runs maintenance shortly after start and then every hour, on a long-running server (Render).
+ * Returns a function that stops it. Serverless hosts call POST /api/internal/maintenance/run.
  */
 export function startGymDeletionSweep({ intervalMs = 60 * 60 * 1000, firstRunMs = 60 * 1000 } = {}) {
-    const run = () => Promise.all([purgeDueGyms().catch(() => {}), purgeOldEnquiries().catch(() => 0)]);
+    const run = () => runMaintenance();
     const first = setTimeout(run, firstRunMs);
     const every = setInterval(run, intervalMs);
     first.unref?.();

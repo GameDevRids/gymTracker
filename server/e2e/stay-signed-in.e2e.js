@@ -107,13 +107,16 @@ function newProfile() {
     return userDataDir;
 }
 
-/** Opens the app in a fresh browser on this profile; prepare(context) runs before the page loads. */
-async function openApp(userDataDir, prepare = async () => {}) {
+/**
+ * Opens the app in a fresh browser on this profile; prepare(context) runs before the page loads.
+ * At /?signin by default: with no saved session a bare "/" now goes to the homepage.
+ */
+async function openApp(userDataDir, prepare = async () => {}, path = "/?signin") {
     const context = await launch(userDataDir);
     await blockFonts(context);
     await prepare(context);
     const page = context.pages()[0] || await context.newPage();
-    await page.goto(baseUrl);
+    await page.goto(baseUrl + path);
     return { context, page };
 }
 
@@ -121,12 +124,15 @@ async function openApp(userDataDir, prepare = async () => {}) {
  * Reopens the app and records its first second: at 0, 200, 500 and 1000 ms after the page
  * starts loading, whether Sign in and the app shell are visible, the page title, and a screenshot.
  */
-async function openAndWatch(userDataDir, name) {
+async function openAndWatch(userDataDir, name, path = "/") {
     const context = await launch(userDataDir);
     await blockFonts(context);
     const page = context.pages()[0] || await context.newPage();
+    // Every address the tab shows, to prove it never passed through the homepage.
+    const urls = [];
+    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) urls.push(frame.url()); });
     const started = Date.now();
-    await page.goto(baseUrl, { waitUntil: "commit" });
+    await page.goto(baseUrl + path, { waitUntil: "commit" });
     const frames = [];
     for (const at of [0, 200, 500, 1000]) {
         const wait = at - (Date.now() - started);
@@ -142,7 +148,7 @@ async function openAndWatch(userDataDir, name) {
         });
     }
     console.log(`${name}, first second:`, JSON.stringify(frames.map(({ path: _path, ...frame }) => frame)));
-    return { context, page, frames };
+    return { context, page, frames, urls };
 }
 
 async function signIn(page, { remember = true } = {}) {
@@ -188,7 +194,9 @@ test("Keep me signed in: reopening shows the app from the first frame, on Today,
         console.log("step 2, browser closed");
         // 3. Reopen with the same profile.
         let frames;
-        ({ context, page, frames } = await openAndWatch(profile, "signed-in"));
+        let urls;
+        ({ context, page, frames, urls } = await openAndWatch(profile, "signed-in"));
+        assert.deepEqual(urls.filter((url) => url.includes("/home")), [], "a signed-in owner never sees the homepage");
         for (const frame of frames) assert.equal(frame.signIn, false, `Sign in was visible at ${frame.at} ms (${frame.path})`);
         const at500 = frames.find((frame) => frame.at === 500);
         assert.equal(at500.shell, true, `the app shell was not visible by 500 ms (${at500.path})`);
@@ -214,7 +222,7 @@ test("Keep me signed in: reopening shows the app from the first frame, on Today,
 });
 
 test("no saved session: Sign in shows at once, and the app shell never does", async () => {
-    const { context, frames } = await openAndWatch(newProfile(), "no-session");
+    const { context, frames } = await openAndWatch(newProfile(), "no-session", "/?signin");
     try {
         for (const frame of frames) assert.equal(frame.shell, false, `the app shell was visible at ${frame.at} ms (${frame.path})`);
         const at500 = frames.find((frame) => frame.at === 500);
@@ -282,12 +290,12 @@ test("Keep me signed in survives a reopen whose new refresh cookie was never sav
         const firstCookies = await context.cookies();
         await context.close();
         // Reopen once (this used to swap the refresh token)...
-        ({ context, page } = await openApp(profile));
+        ({ context, page } = await openApp(profile, undefined, "/"));
         assert.equal(await finalScreen(page), "today");
         await context.close();
         // ...but the phone lost that cookie write: the browser still has the first cookie.
         await new Promise((resolve) => setTimeout(resolve, fake.reuseIntervalMs + 500));
-        ({ context, page } = await openApp(profile, (browser) => browser.addCookies(firstCookies)));
+        ({ context, page } = await openApp(profile, (browser) => browser.addCookies(firstCookies), "/"));
         const screen = await finalScreen(page);
         console.log("lost cookie write, reopened:", JSON.stringify({ screen, ...(await storageReport(context, page)) }));
         console.log("fake Supabase auth calls:", fake.log.join(", "));
@@ -308,6 +316,98 @@ test("Keep me signed in unticked: closing the browser signs out (as intended)", 
         const screen = await finalScreen(page);
         console.log("unticked, reopened:", JSON.stringify({ screen, ...(await storageReport(context, page)) }));
         assert.equal(screen, "sign-in");
+    } finally {
+        await context.close().catch(() => {});
+    }
+});
+
+// ---- The homepage at /home/ (assets/js/boot.js sends a visitor with no session there) ----
+
+const homeShotsDir = join(tmpdir(), "gymffeine-e2e-homepage");
+mkdirSync(homeShotsDir, { recursive: true });
+
+test("a fresh visitor on / lands on the homepage, with no app shown and no API call", async () => {
+    const context = await launch(newProfile());
+    const page = context.pages()[0] || await context.newPage();
+    const api = [];
+    page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/auth")) api.push(request.url()); });
+    try {
+        await page.goto(baseUrl);
+        await page.waitForURL(`${baseUrl}/home/`);
+        await page.waitForSelector("#hero-h");
+        await page.screenshot({ path: join(homeShotsDir, "visitor-home.png") });
+        assert.equal(await page.locator("#login-form, #app-shell").count(), 0, "the homepage has none of the app");
+        assert.deepEqual(api, [], "no session restore was attempted");
+        // /home/ never redirects: no loop back to /.
+        await page.waitForTimeout(1500);
+        assert.equal(page.url(), `${baseUrl}/home/`);
+    } finally {
+        await context.close().catch(() => {});
+    }
+});
+
+test("the installed app (standalone) shows Sign in on /, never the homepage", async () => {
+    const context = await launch(newProfile());
+    await blockFonts(context);
+    // Playwright cannot install a PWA; this is what boot.js sees inside one.
+    await context.addInitScript(() => {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = (query) => (query === "(display-mode: standalone)" ? { matches: true, media: query } : real(query));
+    });
+    const page = context.pages()[0] || await context.newPage();
+    try {
+        await page.goto(baseUrl);
+        assert.equal(await settledScreen(page), "sign-in");
+        assert.equal(page.url(), `${baseUrl}/`);
+        await page.screenshot({ path: join(homeShotsDir, "standalone-sign-in.png") });
+    } finally {
+        await context.close().catch(() => {});
+    }
+});
+
+test("homepage: 200 with the strict CSP, no console errors; Sign in and Request access go to the right place", async () => {
+    const context = await launch(newProfile());
+    await blockFonts(context);
+    const page = context.pages()[0] || await context.newPage();
+    const errors = [];
+    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+        const response = await page.goto(`${baseUrl}/home/`);
+        assert.equal(response.status(), 200);
+        assert.match(response.headers()["content-security-policy"], /script-src 'self'(;|$)/);
+        await page.waitForSelector("#hero-h");
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: join(homeShotsDir, "home-phone.png"), fullPage: true });
+        assert.deepEqual(errors, [], "no console errors on the homepage");
+
+        await page.locator('a:visible:text-is("Request access")').first().click();
+        await page.waitForURL(`${baseUrl}/home/#contact-details`);
+
+        await page.locator('a[href="/?signin"]:visible').first().click();
+        await page.waitForURL(`${baseUrl}/?signin`);
+        assert.equal(await settledScreen(page), "sign-in");
+        await page.screenshot({ path: join(homeShotsDir, "sign-in-from-home.png") });
+    } finally {
+        await context.close().catch(() => {});
+    }
+});
+
+test("Sign out shows Sign in, not the homepage, and stays there on reload", async () => {
+    const { context, page } = await openApp(newProfile());
+    try {
+        await signIn(page);
+        // From the bare "/", the address a plain reload would send to the homepage.
+        await page.goto(baseUrl);
+        assert.equal(await settledScreen(page), "today");
+        assert.equal(page.url(), `${baseUrl}/`);
+        await page.evaluate(() => document.querySelector('[data-action="sign-out"]').click());
+        await page.waitForURL((url) => url.search === "?signin");
+        assert.equal(await settledScreen(page), "sign-in");
+        await page.reload();
+        assert.equal(await settledScreen(page), "sign-in");
+        assert.equal(page.url().includes("/home"), false);
+        await page.screenshot({ path: join(homeShotsDir, "signed-out.png") });
     } finally {
         await context.close().catch(() => {});
     }

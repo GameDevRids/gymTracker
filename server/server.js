@@ -6,7 +6,7 @@ import compression from "compression";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { httpLogger, logger } from "./config/logger.js";
-import { captureException } from "./config/monitoring.js";
+import { captureException, flushQueued } from "./config/monitoring.js";
 import databaseRouter from "./routes/database.js";
 import membersRouter from "./routes/members.js";
 import plansRouter from "./routes/plans.js";
@@ -30,7 +30,7 @@ import authRouter from "./routes/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { requireDemoAuth } from "./middleware/demoAuth.js";
 import { createAuthRateLimit, createRefreshRateLimit } from "./middleware/authRateLimit.js";
-import { supabaseClient, supabaseConfigured } from "./config/database.js";
+import { supabaseClient, supabaseConfigured, supabaseConfigurationError } from "./config/database.js";
 import { whatsappConfig } from "./config/whatsappConfig.js";
 import { resolveListenAddress } from "./config/listen.js";
 
@@ -40,6 +40,8 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const currentFile = fileURLToPath(import.meta.url);
 const projectDir = path.resolve(currentDir, "..");
 const allowedOrigins = new Set(whatsappConfig.allowedOrigins);
+// Not fatal: the API answers 503 naming the variable, and /health still works.
+if (supabaseConfigurationError) logger.warn(`Database not configured: ${supabaseConfigurationError}`);
 
 /** The Supabase project's origin, where member photos' signed URLs point; "" if not configured. */
 export function photoImageOrigin(value = process.env.SUPABASE_URL) {
@@ -53,6 +55,18 @@ export function photoImageOrigin(value = process.env.SUPABASE_URL) {
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
+// Vercel may freeze the function as soon as the response ends, so Sentry events captured during
+// the request are sent first. Render keeps running, so it does not wait.
+if (process.env.VERCEL) {
+    app.use((_request, response, next) => {
+        const end = response.end;
+        response.end = function endAfterFlush(...args) {
+            flushQueued().catch(() => {}).finally(() => end.apply(this, args));
+            return this;
+        };
+        next();
+    });
+}
 app.use(httpLogger);
 app.use(helmet({
     contentSecurityPolicy: {
@@ -71,6 +85,7 @@ app.use(compression());
 app.use(requireDemoAuth());
 // Every phone on the gym Wi-Fi shares one IP and the front desk polls for check-ins, so the
 // general limit is generous; sign-in keeps its own strict limit below.
+// shortcut: counted in memory, so per instance on serverless hosts; move to SupabaseRateLimitStore if abused there.
 app.use("/api", rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 1000,
@@ -80,6 +95,7 @@ app.use("/api", rateLimit({
     standardHeaders: true,
     legacyHeaders: false
 }));
+// shortcut: counted in memory, so per instance on serverless hosts; move to SupabaseRateLimitStore if abused there.
 app.use("/api/whatsapp/send", rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -113,7 +129,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", authRouter);
 // Browser errors for Sentry; no sign-in, so errors on the sign-in screen are reported too.
 app.use("/api/client-errors", clientErrorsRouter);
-// The daily automatic WhatsApp run, called by an outside scheduler with X-Cron-Secret (no sign-in).
+// Daily jobs (maintenance, automatic WhatsApp), called by an outside scheduler with X-Cron-Secret (no sign-in).
 app.use("/api/internal", internalRouter);
 app.use("/api", databaseRouter);
 app.use("/api/members", requireAuth(), membersRouter);
@@ -148,6 +164,12 @@ app.get("/index.html", (_request, response) => response.sendFile(path.join(proje
 // The page a password-reset email opens; the app reads the link from the address after "#".
 app.get("/reset-password", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
 app.get("/", (_request, response) => response.sendFile(path.join(projectDir, "index.html")));
+// The marketing homepage, straight from site/ (its own CSS and JS; /home redirects to /home/).
+// Its notes for whoever edits it (DEPLOY.md) are not served.
+app.use("/home", (request, response, next) => (/\.md$/i.test(request.path) ? response.status(404).json({ error: "Not found." }) : next()));
+app.use("/home", express.static(path.join(projectDir, "site")));
+app.get("/robots.txt", (_request, response) => response.sendFile(path.join(projectDir, "robots.txt")));
+app.get("/sitemap.xml", (_request, response) => response.sendFile(path.join(projectDir, "sitemap.xml")));
 // The draft Privacy Policy and Terms of Service, readable without signing in.
 app.get("/privacy", (_request, response) => response.sendFile(path.join(projectDir, "privacy.html")));
 app.get("/terms", (_request, response) => response.sendFile(path.join(projectDir, "terms.html")));
@@ -196,7 +218,8 @@ function startServer() {
         });
         server.closeIdleConnections?.();
     };
-    // Erases gyms whose 7-day deletion wait is over (migration 017), once an hour.
+    // Hourly maintenance (erases gyms past their 7-day wait, old enquiries, expired rate limit
+    // counters). Only here, so never on Vercel, which calls POST /api/internal/maintenance/run instead.
     const stopSweep = startGymDeletionSweep();
     server.on("close", stopSweep);
     process.once("SIGTERM", () => shutdown("SIGTERM"));
@@ -204,6 +227,9 @@ function startServer() {
     return server;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
+// Vercel imports the app and serves it itself; Render and local runs start it with node server.js.
+if (!process.env.VERCEL && process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
     startServer();
 }
+
+export default app;

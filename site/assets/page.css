@@ -1,0 +1,318 @@
+/* the app's own colours: slate ink, marigold accent */
+:root {
+  --p-bg: #f7f5f0; --p-surface: #ffffff; --p-ink: #1e2d3a; --p-muted: #53616d;
+  --p-accent: #f4a51c; --p-accent-ink: #111111; --p-action: #1e2d3a; --p-action-ink: #f7f5f0;
+  --p-inv-bg: #1e2d3a; --p-inv-surface: #2b3945; --p-inv-ink: #f7f5f0; --p-inv-muted: #b4bcc3;
+  --p-inv-accent: #f4a51c; --p-inv-accent-ink: #111111; --p-inv-action: #f4a51c; --p-inv-action-ink: #111111;
+  --font-display: "Anek Latin", system-ui, sans-serif;
+  --font-text: "Mukta", system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --display-weight: 600;
+  --display-tracking: -0.015em;
+  --display-tracking-xl: -0.02em;
+}
+[hidden] { display: none !important; }
+.nav__logo img { width: 28px; height: 28px; }
+/* hero: two real phone screens on the slate ground, cut by the frame's foot */
+.hero__art { background: var(--p-inv-bg); border-bottom: 6px solid var(--p-accent); }
+.hero__art > .ly-piece--main.shots { left: var(--s-6); top: var(--s-7, 48px); width: calc(100% - 2 * var(--s-6)); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-5); align-items: start; }
+.shot { display: block; width: 100%; height: auto; border-radius: var(--r-md); background: #f3f4f6; }
+@media (max-width: 639px) {
+  .hero__art > .ly-piece--main.shots { left: var(--s-4); top: var(--s-4); width: calc(100% - 2 * var(--s-4)); gap: var(--s-3); }
+}
+.points { list-style: none; margin: 0; padding: 0; }
+.points li.card { gap: 0; background: none; border-width: 0 0 1px; border-radius: 0; padding: var(--s-4) 0; border-bottom: 1px solid var(--line); }
+.points li.card:first-child { padding-top: 0; }
+#why .points li.card > h3 { margin: 0 0 var(--s-1); font: 500 var(--t-card)/1.3 var(--font-text); letter-spacing: -0.01em; }
+.points p { margin: 0; }
+/* a phone screen in a frame, cut at its foot */
+.crop { height: var(--crop, 600px); overflow: hidden; border-radius: var(--r-lg); background: var(--p-inv-bg); padding: var(--s-6) var(--s-6) 0; }
+.crop .shot { max-width: 320px; margin-inline: auto; }
+#how .crop { --crop: 400px; padding: var(--s-5) var(--s-5) 0; }
+.wide-shot { border-radius: var(--r-lg); border: 1px solid var(--line); overflow: hidden; background: #f3f4f6; }
+.wide-shot img { display: block; width: 100%; height: 500px; object-fit: cover; object-position: top; }
+.features { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 0 var(--s-5); list-style: none; margin: 0; padding: 0; }
+.features li.card { gap: 0; background: none; border: 0; border-top: 2px solid var(--line); border-radius: 0; box-shadow: none; padding: var(--s-4) 0; }
+.features h3 { margin: 0 0 var(--s-2); }
+.features p { margin: 0; }
+.plan-list { margin: 0; padding: var(--s-3) 0 0; list-style: none; border-top: 1px solid var(--line); display: grid; gap: var(--s-2); }
+.period { display: flex; gap: var(--s-2); margin-bottom: var(--s-6); }
+.period .btn[aria-pressed="false"] { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.faq.faq--two { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-5); }
+.faq--two > .faq__item:nth-child(2) { padding-top: 0; }
+.crop.crop--tall { --crop: 600px; }
+.crop--tall .shot { max-width: 360px; }
+.contact-card h3 { margin: 0 0 var(--s-3); font: 500 var(--t-card)/1.3 var(--font-text); }
+.footer__legal > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-5); }
+.footer__legal > span > b { font-weight: inherit; }
+.contact-card dl { margin: 0; display: grid; gap: var(--s-3); }
+.contact-card dt { font-size: var(--t-label); color: var(--muted); }
+.contact-card dd { margin: 0; }
+.contact-card a, .footer__legal a, .faq a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 1023px) {
+  .faq.faq--two { grid-template-columns: 1fr; }
+  .faq--two > .faq__item:nth-child(2) { padding-top: var(--s-4); }
+  .crop.crop--tall { --crop: 420px; }
+  .features { grid-template-columns: 1fr 1fr; }
+  .wide-shot img { height: auto; aspect-ratio: 4 / 3; object-position: left top; }
+  .crop { --crop: 440px; }
+  #how .crop { --crop: 300px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .wide-only { display: none; }
+}
+@media (min-width: 1024px) and (max-height: 820px) {
+  .wide-shot img { height: 300px; }
+  #features .wide-only { display: none; }
+  #features .features { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
+  #features .features li.card { padding: var(--s-2) 0; }
+}
+@media (max-width: 389px) and (max-height: 760px) {
+  .hero.hero--collage h1 { font-size: 33px; }
+  .hero.hero--collage .hero__lead { font-size: 16px; line-height: 1.5; }
+  .hero.hero--collage .hero__art { min-height: 120px; }
+  .hero.hero--collage .hero__proof { display: none; }
+}
+@media (max-width: 359px) {
+  .nav .nav__bar { display: flex; align-items: center; gap: var(--s-2); }
+  .nav .nav__logo { font-size: 16px; gap: var(--s-1); }
+  .nav:not(.is-open) .nav__bar > .nav__actions { display: none !important; }
+  .nav .nav__toggle { margin-left: auto; }
+}
+@media (max-width: 639px) {
+  .wide-only { display: none; }
+  .footer__legal > span > b { flex-basis: 100%; }
+  .crop.crop--tall.crop--phone { --crop: 720px; margin-top: var(--s-5); }
+  .period { flex-wrap: wrap; }
+  .nav .m-arrow { display: none; }
+  .features { grid-template-columns: 1fr; }
+  .crop.crop--tall { --crop: 320px; }
+  .features li.card { padding: var(--s-2) 0; }
+  .features h3 { margin-bottom: 0; }
+  .footer__lede { display: none; }
+  .hero__art > .ly-piece--main.shots { grid-template-columns: 1fr; }
+  .shots .shot + .shot { display: none; }
+  .crop { --crop: 320px; }
+  #how .crop { --crop: 220px; }
+}
+
+/* sections two screens tall on a phone (was style="--hm: 2" on each; no inline styles under the CSP) */
+#why, #features, #how, #pricing, #about, #faq { --hm: 2; }
+
+/* Gymffeine homepage motion and polish (website-motion). Page CSS on top of the kit, never inside it.
+   Rules: transform and opacity only; every hidden start lives inside @supports (animation-timeline: view())
+   or behind html.home-js (set by home.js), and inside prefers-reduced-motion: no-preference, so the page
+   reads in full with no script, no scroll timelines or reduced motion. */
+
+/* ---------------------------------------------------------------- fallback faces (no shift on swap) */
+/* metrics measured in Chrome against Arial (canvas widths and font boxes of the woff2 files); Android has no
+   Arial and takes Roboto, close in width but not measured here */
+@font-face { font-family: "Anek Fallback"; font-weight: 600; src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Medium"), local("Roboto-Medium"); size-adjust: 89.8%; ascent-override: 100.3%; descent-override: 22.3%; line-gap-override: 0%; }
+@font-face { font-family: "Mukta Fallback"; src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular"); size-adjust: 92.7%; ascent-override: 121.9%; descent-override: 57.2%; line-gap-override: 0%; }
+:root {
+  --font-display: "Anek Latin", "Anek Fallback", system-ui, sans-serif;
+  --font-text: "Mukta", "Mukta Fallback", system-ui, sans-serif;
+  --h-ease: cubic-bezier(.22, 1, .36, 1);
+  --beat: 1s;   /* 60 beats a minute, a resting heart */
+}
+
+/* ---------------------------------------------------------------- hero: kinetic type */
+.hero--pulse h1 { font-size: clamp(40px, 3.4vw + 22px, 76px); line-height: 1.02; letter-spacing: -0.03em; transform-origin: 0 100%; }
+/* the entrance, CSS only so the first paint never waits for a script (the kit's JS entrance cost 0.3 s of LCP):
+   each word rises out of its own mask, the words of a line close together, then the frame rises. The lead
+   and the buttons stand from the first paint. Words are painted in place without the animation. */
+.hero--pulse h1 .w { display: inline-block; overflow: clip; vertical-align: top; padding-bottom: .12em; margin-bottom: -.12em; }
+.hero--pulse h1 .w > span { display: inline-block; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hero--pulse h1 .w > span { animation: h-up 760ms var(--h-ease) both; animation-delay: calc(60ms + var(--i, 0) * 45ms); }
+  .hero--pulse h1 .w:nth-child(2) > span { --i: 1; } .hero--pulse h1 .w:nth-child(3) > span { --i: 2; }
+  .hero--pulse h1 .w:nth-child(4) > span { --i: 3; } .hero--pulse h1 .w:nth-child(5) > span { --i: 4; }
+  .hero--pulse h1 .w:nth-child(6) > span { --i: 5; } .hero--pulse h1 .w:nth-child(7) > span { --i: 6; }
+  .hero--pulse h1 .w:nth-child(8) > span { --i: 7; }
+  .hero--pulse .hero__art { animation: h-up-frame 900ms var(--h-ease) 280ms both; }
+}
+@keyframes h-up { from { transform: translateY(110%); } }
+@keyframes h-up-frame { from { transform: translateY(40px); } }
+
+/* ---------------------------------------------------------------- the app's own UI, as live HTML */
+.app { --a-bg: #f3f4f6; --a-card: #fff; --a-line: #e3e6ea; --a-ink: #1e2d3a; --a-muted: #5d6b77; --a-tint: #fff1d2; --a-tint-line: #f6dfae;
+  font-family: var(--font-text); color: var(--a-ink); background: var(--a-bg); border-radius: var(--r-lg); padding: var(--s-5); text-align: left; }
+.app p { margin: 0; max-width: none; }
+.app__title { font: 600 26px/1.15 var(--font-display); letter-spacing: -0.02em; }
+.app__sub { color: var(--a-muted); font-size: 15px; line-height: 1.4; margin-top: 2px !important; }
+.app__panel, .app__card { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; padding: var(--s-4); margin-top: var(--s-4) !important; }
+.app__h { font: 600 18px/1.2 var(--font-display); margin-bottom: var(--s-3) !important; }
+.app__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.app__rows li { display: grid; grid-template-columns: 52px 1fr; align-items: center; background: var(--a-tint); border: 1px solid var(--a-tint-line); border-radius: 10px; padding: 10px 14px; }
+.app__rows b { font: 600 26px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.app__rows strong { display: block; font-weight: 500; font-size: 16px; line-height: 1.25; }
+.app__rows small { display: block; color: var(--a-muted); font-size: 13px; line-height: 1.3; }
+
+/* the renewal pulse: a marigold dot at a resting heartbeat and a ticker of who is due */
+.pulse { margin-top: var(--s-4); background: var(--a-ink); color: #f7f5f0; border-radius: 14px; padding: 12px 16px 14px; }
+.pulse__h { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .02em; color: #d9dee2; }
+.pulse__dot { position: relative; width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--p-accent); }
+.pulse__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--p-accent); opacity: 0; }
+.pulse__win { height: 48px; overflow: hidden; margin-top: 6px; }
+.pulse__list { list-style: none; margin: 0; padding: 0; }
+.pulse__list li { height: 48px; display: flex; flex-direction: column; justify-content: center; }
+.pulse__list strong { font-weight: 500; font-size: 17px; line-height: 1.2; }
+.pulse__list span { font-size: 13px; color: #b4bcc3; line-height: 1.3; }
+.pulse__pause { margin: -10px -12px -10px auto; width: 44px; height: 44px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: transparent; color: #d9dee2; cursor: pointer; }
+.pulse__pause:hover { background: rgb(247 245 240 / .08); }
+.pulse__pause svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pulse__pause .i-play, .pulse__pause[aria-pressed="true"] .i-pause { display: none; }
+.pulse__pause[aria-pressed="true"] .i-play { display: block; fill: currentColor; }
+.pulse__pause:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .is-live .pulse__dot { animation: h-beat var(--beat) var(--h-ease) infinite; }
+  .is-live .pulse__dot::after { animation: h-ring var(--beat) ease-out infinite; }
+  .pulse__list { transition: transform 600ms var(--h-ease); }
+  .pulse__list.is-jump { transition: none; }
+  .is-paused .pulse__dot, .is-paused .pulse__dot::after, .is-off .pulse__dot, .is-off .pulse__dot::after { animation-play-state: paused; }
+}
+/* lub-dub: two beats close together, then rest */
+@keyframes h-beat { 0%, 40%, 100% { transform: scale(1); } 10% { transform: scale(1.35); } 22% { transform: scale(1.05); } 30% { transform: scale(1.25); } }
+@keyframes h-ring { 0% { transform: scale(1); opacity: .55; } 60%, 100% { transform: scale(3); opacity: 0; } }
+
+/* the hero frame: the Today screen standing on the slate ground, cut by the frame's foot */
+.hero--pulse .hero__art { background: var(--p-inv-bg); border-bottom: 6px solid var(--p-accent); }
+.hero--pulse .hero__art > .app--today { left: 12%; top: var(--s-7, 48px); width: min(440px, 76%); padding-bottom: var(--s-6); }
+@media (max-width: 1023px) {
+  /* phone and tablet: the ticker first, so the pulse is inside the frame; the greeting waits for a desktop */
+  .app--today { display: flex; flex-direction: column; }
+  .app--today .pulse { order: -1; margin: 0 0 var(--s-3); }
+  .app--today :is(.app__title, .app__sub) { display: none; }
+  .app--today .app__panel { margin-top: 0 !important; }
+  .hero--pulse .hero__art > .app--today { left: 50%; translate: -50% 0; width: min(440px, calc(100% - 2 * var(--s-5))); top: var(--s-5); }
+}
+@media (max-width: 639px) {
+  .hero--pulse .hero__art { min-height: 300px; }
+  .hero--pulse .hero__art > .app--today { width: calc(100% - 2 * var(--s-4)); top: var(--s-4); padding: var(--s-4); }
+}
+
+/* ---------------------------------------------------------------- the big type moment */
+.statement { --hm: 1; }
+.statement .wrap { display: grid; align-content: center; min-height: 100%; }
+.statement__line { font-size: clamp(48px, 8vw + 12px, 148px); line-height: .95; letter-spacing: -0.04em; max-width: 12ch; margin: 0; }
+
+/* ---------------------------------------------------------------- the walkthrough (dark section) */
+.walk__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
+.walk__step { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); align-items: center; }
+.walk__text h3 { margin: var(--s-3) 0 var(--s-2); font-size: clamp(28px, 2vw + 16px, 44px); font-family: var(--font-display); letter-spacing: -0.02em; line-height: 1.05; }
+.walk__text p { color: var(--muted); max-width: 40ch; margin: 0; font-size: var(--t-lead); }
+.walk .step-num { color: var(--p-accent); }
+.walk__screen { width: 100%; max-width: 400px; justify-self: center; box-shadow: 0 30px 60px -30px rgb(0 0 0 / .6); }
+.app__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s-3) !important; }
+.app__chips span { border: 1px solid var(--a-line); background: var(--a-card); border-radius: 999px; padding: 6px 14px; font-weight: 500; font-size: 15px; }
+.app__chips .is-on { background: #e6f2ec; border-color: #1d7a4f; color: #1d5a3c; }
+.app__chips b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-left: 4px; border-radius: 999px; background: var(--p-accent); color: #111; font-size: 13px; }
+.app__card--grace { border-left: 6px solid #b03a2e; }
+.app__who { display: flex; align-items: center; gap: 12px; font-weight: 500; font-size: 17px; }
+.app__avatar, .app__tick { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #e6ebef; font-weight: 600; flex: none; }
+.app__tick { background: #e6f2ec; color: #1d7a4f; border-radius: 50%; }
+.app__tag { display: inline-block; margin-top: var(--s-3) !important; background: #fde8e5; color: #b03a2e; font-weight: 600; border-radius: 999px; padding: 4px 14px; font-size: 15px; }
+.app__facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: var(--s-3) 0; }
+.app__facts dt { color: var(--a-muted); font-size: 13px; }
+.app__facts dd { margin: 0; font-weight: 500; }
+.app__btn { margin-top: 8px !important; border: 1px solid var(--a-line); border-radius: 10px; padding: 10px; text-align: center !important; font-weight: 500; background: var(--a-card); }
+.app__btn--primary { background: var(--p-accent); border-color: var(--p-accent); color: #111; }
+.app__bubble { margin-top: var(--s-4) !important; background: #fff; border: 1px solid var(--a-line); border-radius: 14px 14px 4px 14px; padding: 14px 16px; font-size: 16px; line-height: 1.5; }
+.app__amount { font: 600 48px/1 var(--font-display); letter-spacing: -0.02em; margin-top: var(--s-4) !important; }
+.app__amount b { font-weight: inherit; font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .walk__step { grid-template-columns: 1fr; gap: var(--s-5); }
+  .walk__steps { gap: var(--s-7); }
+}
+
+/* pinned on a desktop pointer (home.js adds .is-pinned only after GSAP is in): the steps share one place */
+.walk.is-pinned { --hm: 1; }
+.walk.is-pinned .walk__steps { grid-template-columns: 1fr 1fr; grid-template-areas: "text screen"; align-items: center; gap: var(--s-6); }
+.walk.is-pinned .walk__step { display: contents; }
+.walk.is-pinned .walk__text { grid-area: text; }
+.walk.is-pinned .walk__screen { grid-area: screen; }
+.walk.is-pinned .walk__step:not(:first-child) :is(.walk__text, .walk__screen) { opacity: 0; }
+.walk__rail { grid-area: text; align-self: end; height: 2px; background: rgb(247 245 240 / .15); margin-top: var(--s-6); }
+.walk__rail > i { display: block; height: 100%; background: var(--p-accent); transform-origin: 0 50%; transform: scaleX(0); }
+
+/* Lenis (desktop pointer only): its two layout lines from lenis.css */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* ---------------------------------------------------------------- micro-interactions */
+/* buttons: magnetic on a desktop pointer (home.js sets translate, which adds to the kit's own transform) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn--primary { transition: translate 300ms var(--h-ease), background-color 150ms, transform 150ms; }
+}
+/* the header steps away while scrolling down, back on the way up (never while it holds focus or its menu is open) */
+.nav { transition: transform 300ms var(--h-ease); }
+.nav.is-tucked:not(.is-open, :focus-within) { transform: translateY(-100%); }
+.nav:focus-within { transition: none; }   /* back at once for the keyboard, so focus never sits under a moving header */
+@media (prefers-reduced-motion: reduce) { .nav { transition: none; } }
+
+/* pricing: a two-way switch, the price ticks between periods (site.js) */
+.period { display: inline-flex; gap: 0; padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.period .btn { border-radius: 999px; }
+.price .t-stat { font-variant-numeric: tabular-nums; }
+
+/* FAQ: an accordion; the height opens smoothly where the browser can animate to auto */
+.faq summary { pointer-events: auto; cursor: pointer; display: flex !important; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 44px; }
+.faq summary h3 { margin: 0; font: inherit; }
+.faq summary::after { content: ""; flex: none; width: 12px; height: 12px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-3px) rotate(45deg); transition: transform 250ms var(--h-ease); }
+.faq details[open] summary::after { transform: translateY(3px) rotate(-135deg); }
+.faq summary:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 4px; border-radius: 4px; }
+.faq.faq--two { align-items: start; }
+.faq--two > .faq__item:nth-child(2) { padding-top: var(--s-5); }
+.faq > .faq__item:first-child, .faq--two > .faq__item:nth-child(2) { padding-top: 0; }
+@media (max-width: 1023px) { .faq--two > .faq__item:nth-child(2) { padding-top: var(--s-5); } }
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq details { interpolate-size: allow-keywords; }
+    .faq details::details-content { block-size: 0; overflow: clip; transition: block-size 300ms var(--h-ease), content-visibility 300ms allow-discrete; }
+    .faq details[open]::details-content { block-size: auto; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .faq summary::after { transition: none; } }
+
+/* ---------------------------------------------------------------- scroll-driven, CSS first */
+.progress { display: none; }
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    /* reading progress: a marigold line on the top edge */
+    .progress { display: block; position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; background: var(--p-accent);
+      transform-origin: 0 50%; transform: scaleX(0); animation: h-grow linear both; animation-timeline: scroll(root); pointer-events: none; }
+
+    /* the headline tightens as the page starts to move */
+    .hero--pulse h1 { animation: h-tighten linear both; animation-timeline: scroll(root); animation-range: 0 70vh; }
+
+    /* parallax, two layers only: the hero's Today screen and the why section's phone */
+    .hero--pulse .app--today { animation: h-drift linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+    #why .crop--phone .shot { animation: h-rise-slow linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+
+    /* section reveals: each heading and the block under it rise once as they come in */
+    /* cover ranges finish a fixed way in, so a block taller than the screen (a phone's stacked step) still lands */
+    main > section:not(.hero, .statement, .walk.is-pinned) :is(.section-head, .group > .wide-shot, .grid > .crop, .points, .period, #plans-list > *, .faq, .walk__text, .walk__screen, .contact-card) {
+      animation: h-in linear both; animation-timeline: view(); animation-range: cover 0% cover 18%; }
+
+    /* feature cards slide in, a stagger by column */
+    .features > li { animation: h-in-card linear both; animation-timeline: view(); animation-range: cover calc(var(--k, 0) * 4%) cover calc(16% + var(--k, 0) * 4%); }
+    .features > li:nth-child(2n) { --k: 1; }
+    #how .card { animation: h-in-card linear both; animation-timeline: view(); animation-range: cover calc(var(--k, 0) * 4%) cover calc(16% + var(--k, 0) * 4%); }
+    #how .card:nth-child(2) { --k: 1; }
+    #how .card:nth-child(3) { --k: 2; }
+
+    /* the big line lights up word by word as it crosses the screen */
+    .statement__line span { display: inline-block; animation: h-word linear both; animation-timeline: view(); animation-range: cover calc(10% + var(--k, 0) * 6%) cover calc(25% + var(--k, 0) * 6%); }
+    .statement__line span:nth-child(2) { --k: 1; } .statement__line span:nth-child(3) { --k: 2; }
+    .statement__line span:nth-child(4) { --k: 3; } .statement__line span:nth-child(5) { --k: 4; } .statement__line span:nth-child(6) { --k: 5; }
+  }
+}
+@keyframes h-grow { to { transform: scaleX(1); } }
+@keyframes h-tighten { to { transform: scale(.88) translateY(-6%); opacity: .35; } }
+@keyframes h-drift { to { transform: translateY(-48px); } }
+@keyframes h-rise-slow { from { transform: translateY(40px); } to { transform: translateY(-40px); } }
+@keyframes h-in { from { opacity: 0; transform: translateY(28px); } }
+@keyframes h-in-card { from { opacity: 0; transform: translateY(36px); } }
+@keyframes h-word { from { opacity: .58; } to { opacity: 1; } }

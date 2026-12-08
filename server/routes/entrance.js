@@ -82,7 +82,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function createEntranceRouter({
     client = supabaseClient,
     limits = createEntranceLimits(),
-    lockout = createNumberLockout(),
+    lockout = createNumberLockout({ client }),
     minLinkMs = LINK_MIN_MS,
     now = () => new Date()
 } = {}) {
@@ -140,7 +140,7 @@ export function createEntranceRouter({
                 await settle();
                 return inactive(response);
             }
-            if (!lockout.attempt(mobile)) {
+            if (!(await lockout.attempt(mobile))) {
                 await settle();
                 return response.status(429).json({ status: "error", message: "Too many tries for this number. Try again in 15 minutes." });
             }

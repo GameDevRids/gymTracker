@@ -1,10 +1,15 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { createMigratedDatabase } from "./helpers/database.js";
+import { startFakePostgrest } from "./helpers/pgRpc.js";
 
+// Sign-in attempts are counted by migration 028's function (PGlite behind a fake PostgREST);
+// every other Supabase request gets a 404, so the database still reads as unavailable.
+const postgrest = await startFakePostgrest(await createMigratedDatabase());
 process.env.NODE_ENV = "test";
 process.env.HOST = "127.0.0.1";
-process.env.SUPABASE_URL = "https://your-project.supabase.co";
-process.env.SUPABASE_SERVICE_ROLE_KEY = "your_service_role_key";
+process.env.SUPABASE_URL = postgrest.url;
+process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
 
 const { app } = await import("../server.js");
 let server;
@@ -25,6 +30,7 @@ after(async () => {
             server.close((error) => error ? reject(error) : resolve());
         });
     }
+    await postgrest.close();
 });
 
 test("frontend shell is public while protected member APIs require a bearer token", async () => {
