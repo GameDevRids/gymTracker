@@ -1,7 +1,7 @@
 // The homepage at / (site/), the app at /app, the canonical host, robots, sitemap and the 404 page.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 process.env.NODE_ENV = "test";
@@ -136,7 +136,8 @@ test("robots.txt and sitemap.xml name only gymffeine.in public pages", async () 
     assert.match(robots, /^Sitemap: https:\/\/gymffeine\.in\/sitemap\.xml$/m);
     const sitemap = await (await get("/sitemap.xml")).text();
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    assert.deepEqual(locs, ["https://gymffeine.in/"]);
+    const pages = readdirSync(new URL("../../site/pages/", import.meta.url)).filter((file) => file.endsWith(".html")).map((file) => `https://gymffeine.in/${file.slice(0, -5)}`);
+    assert.deepEqual(locs.sort(), ["https://gymffeine.in/", ...pages].sort(), "the homepage and every content page, nothing else");
     assert.equal(sitemap.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g).length, locs.length, "every URL has a lastmod");
 });
 

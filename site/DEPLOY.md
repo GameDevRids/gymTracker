@@ -16,6 +16,10 @@ the homepage goes with it.
 - The homepage loads none of the app's CSS or JS, and the app's service worker leaves it to the
   network. Everything here is self-hosted and has no inline script or style, because the app's
   Content Security Policy forbids them (the JSON-LD data block is not a script that runs). Keep it that way.
+- `pages/<name>.html` is served at `/<name>` (for example `pages/pricing.html` at `/pricing`). A new
+  page needs a unique title and description, a canonical link, at least 400 words, the shared footer
+  (with a link to it added on every page) and a line in `sitemap.xml`; `server/test/seo.test.js` checks all of it.
+  `pages/pricing.html` repeats the prices in `config.js` as plain text; the test fails until they match.
 - `404.html` is the page the server sends, with status 404, for any unknown page address.
 
 ## Before you publish

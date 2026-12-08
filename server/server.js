@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -236,6 +237,14 @@ app.get("/health/db", async (_request, response) => {
     } catch {
         return response.status(503).json({ status: "error", message: "Database unavailable." });
     }
+});
+// Public content pages: site/pages/<name>.html at /<name> (each one listed in sitemap.xml).
+const contentPages = new Set(readdirSync(path.join(siteDir, "pages")).filter((file) => file.endsWith(".html")).map((file) => file.slice(0, -5)));
+app.get("/:page", (request, response, next) => {
+    const { page } = request.params;
+    if (!contentPages.has(page)) return next();
+    if (request.path !== `/${page}`) return response.redirect(301, `/${page}${queryOf(request)}`);
+    return response.sendFile(path.join(siteDir, "pages", `${page}.html`));
 });
 app.use(notFound);
 app.use((error, _request, response, _next) => {
