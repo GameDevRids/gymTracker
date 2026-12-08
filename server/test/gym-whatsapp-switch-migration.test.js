@@ -137,3 +137,19 @@ test("one-tap messages: allowed for members never asked and who agreed, refused 
     await assert.rejects(logWelcome(gymA, refused), /asked not to get WhatsApp/);
     await assert.rejects(logWelcome(gymB, neverAsked), /asked not|foreign key/);
 });
+
+test("a STOP reply is final: staff cannot turn WhatsApp back on; a staff 'Do not message' can be undone", async () => {
+    const replied = await addMember(gymA, "Zoya Khan", "9876500010");
+    await setConsent(gymA, replied, false, "member_reply_stop", null);
+    for (const source of ["staff_form", "member_desk", "enquiry", "csv_import"]) {
+        await assert.rejects(setConsent(gymA, replied, true, source), /replied STOP/);
+    }
+    assert.equal(whatsappStopped(await member(replied)), true);
+    assert.deepEqual(await events(replied), [{ action: "withdrawn", source: "member_reply_stop" }]);
+
+    const markedByStaff = await addMember(gymA, "Meera Iyer", "9876500011");
+    await setConsent(gymA, markedByStaff, false, "staff_form");
+    assert.equal(whatsappStopped(await member(markedByStaff)), true);
+    await setConsent(gymA, markedByStaff, true, "staff_form");
+    assert.equal(whatsappStopped(await member(markedByStaff)), false);
+});

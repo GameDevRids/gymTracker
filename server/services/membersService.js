@@ -301,6 +301,8 @@ function consentDatabaseError(error) {
         throw new MembersServiceError(503, "WhatsApp consent is unavailable. Run migration 009_add_member_contact_and_whatsapp_consent.sql in Supabase SQL Editor.");
     }
     if (error?.code === "22023") throw new MembersServiceError(400, "Unknown consent source.");
+    // Migration 029: a STOP reply is final.
+    if (error?.code === "42501") throw new MembersServiceError(409, "This member replied STOP, so WhatsApp messages cannot be turned back on.");
     throw new MembersServiceError(500, "The database could not record WhatsApp consent.");
 }
 

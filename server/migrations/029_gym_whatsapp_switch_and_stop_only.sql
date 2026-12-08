@@ -9,6 +9,8 @@
 --    So a STOP from a member who never agreed must now be recorded too: before, the consent function
 --    did nothing when the value was already false.
 -- 3. The one-tap message log (migration 010) now refuses only stopped members, not members never asked.
+-- 4. A STOP reply is final: once a member has replied STOP, nobody at the gym can turn WhatsApp back
+--    on for them (the consent function refuses). A "Do not message" set by staff can still be undone.
 --
 -- Additive: no column or row is dropped, no member's consent state is changed, RLS and gym isolation
 -- are as before, and every function stays service_role only.
@@ -156,7 +158,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.gympulse_track_member_consent() FROM PUBLIC, anon, authenticated;
 
--- 2b. The consent function (as in 026), except "off" for a member never stopped is no longer a no-op.
+-- 2b. The consent function (as in 026), except "off" for a member never stopped is no longer a no-op,
+--     and turning consent back on is refused for a member who ever replied STOP (4).
 CREATE OR REPLACE FUNCTION public.gympulse_set_member_whatsapp_consent(
     p_gym_id uuid,
     p_member_id uuid,
@@ -190,6 +193,14 @@ BEGIN
     IF v_member.whatsapp_opt_in = p_opt_in AND (p_opt_in OR v_member.whatsapp_opt_out_at IS NOT NULL) THEN
         RETURN NEXT v_member;
         RETURN;
+    END IF;
+
+    IF p_opt_in AND EXISTS (
+        SELECT 1 FROM public.member_consent_events e
+        WHERE e.gym_id = p_gym_id AND e.member_id = p_member_id AND e.channel = 'whatsapp'
+            AND e.action = 'withdrawn' AND e.source = 'member_reply_stop'
+    ) THEN
+        RAISE EXCEPTION 'This member replied STOP, so WhatsApp messages cannot be turned back on.' USING ERRCODE = '42501';
     END IF;
 
     PERFORM set_config('gympulse.consent_source', p_source, true);

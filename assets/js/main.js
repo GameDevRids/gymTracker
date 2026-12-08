@@ -805,7 +805,7 @@ function renderMemberFormBody(member, planStatus = "loading", plans = []) {
             <div class="field"><span class="field-label">Total billed fees</span><p class="readonly-value">${formatINR(member.totalFees || 0)}</p><span class="helper-text">Fees are saved with each plan assignment and cannot be edited here.</span></div>
             ${setField("emergencyContact", "Emergency contact", member.emergencyContact || "", "tel")}
             <p class="helper-text field full" id="member-assignment-error" role="alert" hidden></p>
-            <div class="field full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="doNotMessage" ${whatsappStopped(member) ? "checked" : ""}> Do not message on WhatsApp</label><span class="helper-text">Tick this when the member asks the gym to stop. Members who reply STOP are ticked for you. Every change is kept in their history.</span></div>
+            <div class="field full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="doNotMessage" ${whatsappStopped(member) ? "checked" : ""}> Do not message on WhatsApp</label><span class="helper-text">Tick this when the member asks the gym to stop. Members who reply STOP are ticked for you, and that cannot be undone. Every change is kept in their history.</span></div>
             <div class="field full"><label for="form-notes">Notes</label><textarea id="form-notes" name="notes" autocomplete="off">${escapeHTML(member.notes || "")}</textarea></div>
         </form>`;
 }
@@ -887,6 +887,8 @@ async function recordFormConsent(memberId, stop, source = "staff_form") {
     try {
         await setWhatsAppConsentOnApi(memberId, !stop, source);
     } catch (error) {
+        // The member replied STOP: that is final, so say so rather than offer a retry.
+        if (error.status === 409) return toast(`Member saved. ${error.message}`, "error");
         const failure = new Error(`Member saved, but WhatsApp consent was not recorded: ${String(error.message || "please try again").replace(/\.+$/, "")}. Press the button again to retry.`);
         failure.stage = "consent";
         throw failure;

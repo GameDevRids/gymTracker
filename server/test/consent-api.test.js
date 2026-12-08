@@ -106,3 +106,11 @@ test("member create and update cannot set consent fields directly but accept con
     assert.deepEqual(ok.request.validatedMember, { emergency_contact: "9823012345", follow_up_status: "contacted" });
     assert.equal(invoke(validateMemberPayload("update"), { body: { follow_up_status: "ignored" } }).nextCalled, false);
 });
+
+test("turning consent back on after a STOP reply answers 409 with a plain reason (migration 029)", async () => {
+    const client = { rpc: async () => ({ data: null, error: { code: "42501", message: "replied STOP" } }) };
+    await assert.rejects(
+        setWhatsAppConsent("m1", { optIn: true, source: "staff_form" }, "gym-1", client),
+        (error) => error.status === 409 && /replied STOP/.test(error.message)
+    );
+});
