@@ -20,6 +20,16 @@ export const EXPIRING_DAYS = 7;
 export const REMIND_DAYS = 3;
 export const DEFAULT_LAPSED_LIST_DAYS = 60;
 
+/**
+ * True when the member replied STOP or the gym marked them "do not message" (migration 029):
+ * consent is off and a withdrawal was recorded. Members never asked are not stopped.
+ * Takes an API row (whatsapp_opt_in) or an app member (whatsappOptIn).
+ */
+export function whatsappStopped(member) {
+    const optIn = member?.whatsapp_opt_in ?? member?.whatsappOptIn;
+    return optIn !== true && Boolean(member?.whatsapp_opt_out_at || member?.whatsappOptOutAt);
+}
+
 export const STATUS_LABELS = {
     active: "Active",
     expiring: "Expiring",

@@ -198,12 +198,12 @@ test("a reminder counts only for the end date it was sent about; renewing starts
     assert.equal((await expiryRemindersFor([{ id: membershipA, end_date: "2026-11-20" }], gymA, beforeMigration)).size, 0);
 });
 
-test("moving old \"Reminded\" marks keeps only this gym's consented members with the same end date", async () => {
+test("moving old \"Reminded\" marks keeps only this gym's members who have not stopped, with the same end date", async () => {
     const consented = { id: memberA, whatsapp_opt_in: true, archived_at: null };
     const client = fakeClient({
         member_memberships: [
             { id: membershipA, gym_id: gymA, member_id: memberA, end_date: "2026-11-20", members: consented },
-            { id: membershipB, gym_id: gymA, member_id: memberB, end_date: "2026-11-21", members: { id: memberB, whatsapp_opt_in: false, archived_at: null } }
+            { id: membershipB, gym_id: gymA, member_id: memberB, end_date: "2026-11-21", members: { id: memberB, whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z", archived_at: null } }
         ],
         whatsapp_messages: []
     });

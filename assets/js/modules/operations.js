@@ -7,6 +7,7 @@ import { PLAN_COLORS, drawChartOrEmpty, hasNonZero, planLegendHtml } from "../co
 import { getLanguage, t } from "../i18n.js";
 import { welcomePhone } from "../welcomeMessage.js";
 import { buildFollowupMessage } from "../followupMessage.js";
+import { whatsappStopped } from "../memberStatus.js";
 import { renderWelcomeTemplateSettings } from "./welcomeUi.js";
 import { renderReminderTemplateSettings } from "./expiryReminder.js";
 import { renderEnquiryTemplateSettings } from "./enquiryTemplateUi.js";
@@ -96,11 +97,11 @@ export function retentionRows() {
 }
 
 /**
- * The WhatsApp link for a follow-up: only a member who agreed to messages, with a valid number.
+ * The WhatsApp link for a follow-up: a member who has not stopped WhatsApp, with a valid number.
  * Returns { link } or { blocked } (the words to show instead).
  */
 export function followupWhatsApp(member, days) {
-    if (member.whatsappOptIn !== true) return { blocked: "No WhatsApp consent" };
+    if (whatsappStopped(member)) return { blocked: "Asked not to be messaged" };
     const phone = welcomePhone(member.phone);
     if (!phone) return { blocked: "No valid mobile number" };
     const text = buildFollowupMessage({

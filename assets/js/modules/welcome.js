@@ -8,6 +8,7 @@ import { getLanguage } from "../i18n.js";
 import { formatDate, formatINR } from "../utils.js";
 import { CARD_COLORS, cardFontFamilies, cardFontsReady, drawQr, fitTextBlock, roundedRect, setFont, shareImageFile, truncateToWidth } from "./cardCanvas.js";
 import { memberQrText } from "../checkin.js";
+import { whatsappStopped } from "../memberStatus.js";
 import { usesMemberQr, usesPoster } from "./checkinMethod.js";
 
 export { cardFontFamilies, fitTextBlock, fontHasGlyph } from "./cardCanvas.js";
@@ -148,7 +149,7 @@ export function welcomeValues(member, { membership = member?.currentMembership, 
 
 /** "" when a welcome may be sent, otherwise why not: "no-consent" or "invalid-phone". */
 export function welcomeBlocker(member) {
-    if (member?.whatsappOptIn !== true) return "no-consent";
+    if (whatsappStopped(member)) return "no-consent";
     return welcomePhone(member.phone) ? "" : "invalid-phone";
 }
 
@@ -199,7 +200,7 @@ function openInWhatsApp(url) {
  */
 export function sendWelcome(member, { membership, gym, payments, language = welcomeMessageLanguage(), open = openInWhatsApp, record = recordWelcomeOnApi } = {}) {
     const blocker = welcomeBlocker(member);
-    if (blocker === "no-consent") throw new Error("This member has not agreed to receive WhatsApp updates.");
+    if (blocker === "no-consent") throw new Error("This member asked not to get WhatsApp messages.");
     if (blocker) throw new Error("This member does not have a valid Indian mobile number.");
     const message = welcomeMessageFor(member, { membership, gym, payments, language });
     open(welcomeWhatsAppUrl(member.phone, message));

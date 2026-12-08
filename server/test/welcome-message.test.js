@@ -169,14 +169,15 @@ const member = {
 };
 const gym = { name: "Iron Temple", phone: "", address: "" };
 
-test("sendWelcome refuses members without WhatsApp consent and opens nothing", () => {
+test("sendWelcome refuses members who stopped WhatsApp and opens nothing", () => {
     const opened = [];
     const recorded = [];
-    for (const candidate of [{ ...member, whatsappOptIn: false }, { ...member, whatsappOptIn: undefined }]) {
+    assert.equal(welcomeBlocker({ ...member, whatsappOptIn: false }), "", "never asked: allowed");
+    for (const candidate of [{ ...member, whatsappOptIn: false, whatsappOptOutAt: "2026-11-01T10:00:00Z" }, { ...member, whatsappOptIn: undefined, whatsappOptOutAt: "2026-11-01T10:00:00Z" }]) {
         assert.equal(welcomeBlocker(candidate), "no-consent");
         assert.throws(
             () => sendWelcome(candidate, { gym, open: (url) => opened.push(url), record: (...args) => recorded.push(args) }),
-            /not agreed to receive WhatsApp updates/
+            /asked not to get WhatsApp messages/
         );
     }
     assert.throws(() => sendWelcome({ ...member, phone: "123" }, { gym, open: (url) => opened.push(url), record: () => {} }), /valid Indian mobile/);
@@ -257,12 +258,12 @@ function mockClient(tables = {}) {
     return client;
 }
 
-test("logging a welcome requires the member's WhatsApp consent", async () => {
-    const client = mockClient({ members: [{ id: memberId, gym_id: gymA, whatsapp_opt_in: false }] });
+test("logging a welcome is refused only for a member who stopped WhatsApp", async () => {
+    const client = mockClient({ members: [{ id: memberId, gym_id: gymA, whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z" }] });
     await assert.rejects(recordMemberMessage(memberId, { reminderType: "welcome" }, gymA, client), (error) => error.status === 409);
     assert.equal(client.calls.some((call) => call.table === "whatsapp_messages"), false);
 
-    const consented = mockClient({ members: [{ id: memberId, gym_id: gymA, whatsapp_opt_in: true }] });
+    const consented = mockClient({ members: [{ id: memberId, gym_id: gymA, whatsapp_opt_in: false }] });
     const saved = await recordMemberMessage(memberId, { reminderType: "welcome", language: "hi", body: "नमस्ते", sentBy: "owner-a" }, gymA, consented);
     assert.deepEqual(saved, {
         id: "new", gym_id: gymA, member_id: memberId, reminder_type: "welcome", channel: "wa_me", status: "sent", language: "hi", body: "नमस्ते", sent_by: "owner-a"

@@ -23,22 +23,22 @@ test("the expiring list reports each member's WhatsApp consent, defaulting to no
         ["Aisha Khan", false], ["Dev Rao", false], ["Riya Shah", true]
     ]);
 });
-test("members without consent are skipped by expiry reminders", () => {
+test("members who stopped WhatsApp are skipped by expiry reminders; never asked is not stopped", () => {
     // All four are 3 days or fewer from the end, so the board offers each a reminder.
     const row = (id, end, daysLeft, member) => ({ id, plan_name: "Monthly", end_date: end, days_left: daysLeft, member_status: "expiring", remindable: true, member });
     const rows = [
         row("m1", "2026-11-09", 3, { id: "a", full_name: "Riya Shah", phone: "9876543210", whatsapp_opt_in: true }),
-        row("m2", "2026-11-08", 2, { id: "b", full_name: "Dev Rao", phone: "9876543211", whatsapp_opt_in: false }),
+        row("m2", "2026-11-08", 2, { id: "b", full_name: "Dev Rao", phone: "9876543211", whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z" }),
         row("m3", "2026-11-07", 1, { id: "c", full_name: "Aisha Khan", phone: "9876543212" }),
         row("m4", "2026-11-06", 0, { id: "d", full_name: "Kabir Mehta", phone: "12345", whatsapp_opt_in: true })
     ];
-    assert.deepEqual(rows.map((row) => reminderBlocker(row.member)), ["", "no-consent", "no-consent", "invalid-phone"]);
+    assert.deepEqual(rows.map((row) => reminderBlocker(row.member)), ["", "no-consent", "", "invalid-phone"]);
 
     const html = renderExpiring(rows, "ready", "Hi {name}", new Set());
     const links = [...html.matchAll(/href="https:\/\/wa\.me\/91(\d+)/g)].map((match) => match[1]);
-    assert.deepEqual(links, ["9876543210"], "only the consenting member gets a WhatsApp link");
-    assert.equal((html.match(/No WhatsApp consent/g) || []).length, 2);
-    assert.match(html, /data-total="1"/, "the reminder count includes only members who can be reminded");
+    assert.deepEqual(links, ["9876543210", "9876543212"], "everyone except the member who stopped gets a WhatsApp link");
+    assert.equal((html.match(/Asked not to be messaged/g) || []).length, 1);
+    assert.match(html, /data-total="2"/, "the reminder count includes only members who can be reminded");
 });
 
 test("imported members never get WhatsApp consent, whatever the file says", () => {

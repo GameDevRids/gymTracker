@@ -10,7 +10,7 @@ import { validateConsentPayload } from "../middleware/validateMember.js";
 
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const boot = installPhotoDom();
-const { PHONE_HELP, addMemberFieldsHtml, addedActions, consentStepHtml, memberConsentQuestion, paymentNow } = await import("../../assets/js/modules/addMember.js");
+const { PHONE_HELP, addMemberFieldsHtml, addedActions, paymentNow } = await import("../../assets/js/modules/addMember.js");
 boot.restore();
 
 const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -77,18 +77,16 @@ test("Quick add is gone everywhere", () => {
 
 // ---------- The member's own consent ----------
 
-test("the consent step is for the member to read and tap", () => {
-    assert.equal(memberConsentQuestion("Iron Den"), "Iron Den may send you WhatsApp messages about your membership.");
-    const step = consentStepHtml({ gymName: "Iron Den", memberName: "Riya" });
-    assert.equal(step.title, "Hand the phone to the member");
-    assert.match(step.footer, /data-member-consent="no">No thanks</);
-    assert.match(step.footer, /data-member-consent="yes">I agree</);
+test("Add member asks nothing about WhatsApp: no consent step, no hand-the-phone screen", () => {
+    for (const text of [main, source("assets/js/modules/addMember.js")]) {
+        assert.doesNotMatch(text, /Hand the phone to the member|askMemberConsent|data-member-consent|consentStepHtml/);
+    }
+    assert.doesNotMatch(html, /consent/i);
 });
 
-test("I agree is recorded with source member_desk; enquiry consent is kept and not asked again", () => {
-    assert.match(main, /setWhatsAppConsentOnApi\(memberId, true, "member_desk"\)/);
-    assert.match(main, /else if \(form\.dataset\.enquiryConsent === "true"\) await recordFormConsent\(saved\.id, true, "enquiry"\)/);
-    assert.match(main, /if \(member && member\.whatsappOptIn !== true\) \{\s*const stillOpen = await askMemberConsent/);
+test("saving a new member records no consent; old member_desk history stays readable", () => {
+    assert.doesNotMatch(main, /"member_desk"|enquiryConsent/);
+    assert.match(main, /if \(!isNewMember\) await recordFormConsent\(saved\.id, record\.doNotMessage, "staff_form"\)/);
     const result = (body) => {
         const request = { body };
         let status = 200;
@@ -137,7 +135,7 @@ test("migration 026: other sources still work, unknown ones are refused, and gym
 
 // ---------- After saving ----------
 
-test("after saving: Send welcome card with consent, Send receipt when paid", () => {
+test("after saving: Send welcome card with a valid mobile, Send receipt when paid", () => {
     const paid = addedActions({ memberId: "m1", canWelcome: true, paymentId: "p1", paid: 1500, balance: 0 });
     assert.match(paid.footer, /data-action="welcome-share-card" data-id="m1">Send welcome card</);
     assert.match(paid.footer, /data-action="receipt" data-id="p1">Send receipt</);
@@ -145,7 +143,8 @@ test("after saving: Send welcome card with consent, Send receipt when paid", () 
     const unpaid = addedActions({ memberId: "m1", canWelcome: false, paid: 0, balance: 1500 });
     assert.doesNotMatch(unpaid.footer, /Send welcome card|Send receipt/);
     assert.match(unpaid.body, /₹1,500 is due/);
-    assert.match(unpaid.body, /No WhatsApp consent/);
+    assert.match(unpaid.body, /No valid mobile number/);
+    assert.doesNotMatch(unpaid.body + paid.body, /consent/i);
     const part = addedActions({ memberId: "m1", canWelcome: true, paymentId: "p2", paid: 500, balance: 1000 });
     assert.match(part.body, /₹500 received · ₹1,000 still due/);
 });

@@ -101,13 +101,14 @@ test("Follow-ups leave out old members, members with no plan and members on hold
     assert.deepEqual(retentionRows().map((row) => row.member.name).sort(), ["Active Ann", "Lapsed Lata"]);
 });
 
-test("a follow-up's WhatsApp button needs consent and a valid number; otherwise it says why", () => {
+test("a follow-up's WhatsApp button needs a member who has not stopped and a valid number; otherwise it says why", () => {
     const base = { name: "Riya Shah", savedName: "Riya Shah", phone: "9876543210", whatsappOptIn: true };
     state.gym.name = "Power Gym";
     const ok = followupWhatsApp(base, 20);
     assert.match(ok.link, /^https:\/\/wa\.me\/919876543210\?text=/);
     assert.match(decodeURIComponent(ok.link), /Hi Riya, we haven't seen you at Power Gym for 20 days/);
-    assert.deepEqual(followupWhatsApp({ ...base, whatsappOptIn: false }, 20), { blocked: "No WhatsApp consent" });
+    assert.match(followupWhatsApp({ ...base, whatsappOptIn: false }, 20).link, /^https:\/\/wa\.me\//, "never asked: the button works");
+    assert.deepEqual(followupWhatsApp({ ...base, whatsappOptIn: false, whatsappOptOutAt: "2026-11-01T10:00:00Z" }, 20), { blocked: "Asked not to be messaged" });
     assert.deepEqual(followupWhatsApp({ ...base, phone: "12345" }, 20), { blocked: "No valid mobile number" });
     // A member saved without a usable name is greeted as "there", never by their email.
     assert.match(decodeURIComponent(followupWhatsApp({ ...base, name: "No name – tap to add", savedName: "x@y.com" }, 3).link), /Hi there, how is your training going/);
@@ -126,12 +127,12 @@ test("the follow-up message: 'we haven't seen you' from 14 days, otherwise a gen
 
 test("Follow-ups are cards: a status choice and a WhatsApp button per member, never a wide table", () => {
     state.attendance = [];
-    state.members = [memberOf({ full_name: "Active Ann", whatsapp_opt_in: true }), memberOf({ full_name: "Quiet Quinn", whatsapp_opt_in: false, follow_up_status: "contacted" })];
+    state.members = [memberOf({ full_name: "Active Ann", whatsapp_opt_in: true }), memberOf({ full_name: "Quiet Quinn", whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z", follow_up_status: "contacted" })];
     const html = renderFollowups();
     assert.equal((html.match(/class="card followup-card"/g) || []).length, 2);
     assert.equal(html.includes("<table"), false);
-    assert.equal((html.match(/data-followup-message=/g) || []).length, 1, "only the member who agreed gets the button");
-    assert.match(html, /No WhatsApp consent/);
+    assert.equal((html.match(/data-followup-message=/g) || []).length, 1, "the member who stopped gets no button");
+    assert.match(html, /Asked not to be messaged/);
     assert.match(html, /<option value="contacted" selected>/);
     assert.match(html, /1<\/strong> contacted/);
     state.members = [];

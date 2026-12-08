@@ -60,7 +60,7 @@ function renderStart(message = "") {
                 <button class="button button-primary" type="button" data-action="import-choose-file">Choose file (.xlsx or .csv)</button>
             </div>
             ${message ? `<p class="note-box import-error" role="alert">${escapeHTML(message)}</p>` : ""}
-            <p class="helper-text">Phones can be written with or without +91, spaces or dashes. Dates can be DD/MM/YYYY, DD-MM-YYYY or Excel dates. Imported members are not sent any WhatsApp message, and no WhatsApp or photo consent is recorded for them; record consent on each member's profile when they agree.</p>`,
+            <p class="helper-text">Phones can be written with or without +91, spaces or dashes. Dates can be DD/MM/YYYY, DD-MM-YYYY or Excel dates. Importing sends no message. If automatic WhatsApp reminders are on in Settings, imported members get them like everyone else.</p>`,
         footer: `<button class="button button-secondary" type="button" data-action="close-modal">Cancel</button>`
     });
 }
@@ -82,7 +82,7 @@ function downloadTemplate() {
                 ["Notes", "Anything else, for example batch timing."],
                 ["", ""],
                 ["Example", "Riya Shah | 98765 43210 | Monthly | 01/11/2026 | 30/11/2026 | 1500 | Morning batch"],
-                ["Consent", "Importing does not record WhatsApp or photo consent. Ask each member and tick it on their profile."]
+                ["WhatsApp", "Importing sends no message. Automatic reminders follow the switch in Settings."]
             ]
         }
     ]);
@@ -272,7 +272,7 @@ function renderPreview() {
             ${table(ready, ["Row", "Name", "Phone", "Plan", "Dates", "Paid"], (row) => [row.rowNumber, `${escapeHTML(row.name)}${row.existing ? " <span class=\"badge-soft\">update</span>" : ""}`, escapeHTML(formatPhone(row.phone)), planLabel(row), dates(row), row.plan && row.amountPaid ? formatINR(row.amountPaid) : "—"], "No rows are ready to save.")}
             ${problems.length ? `<h3 class="import-heading">Need attention · left out</h3>${table(problems, ["Row", "Name", "Phone", "What to fix"], (row) => [row.rowNumber, escapeHTML(row.name || "—"), escapeHTML(row.phoneText || "—"), escapeHTML(row.reasons.join("; "))], "")}` : ""}
             ${duplicates.length ? `<h3 class="import-heading">Already in Gymffeine · skipped</h3>${table(duplicates, ["Row", "Name in your file", "Phone", "Member in Gymffeine"], (row) => [row.rowNumber, escapeHTML(row.name), escapeHTML(formatPhone(row.phone)), escapeHTML(row.existing.name)], "")}` : ""}
-            <p class="note-box" style="margin-top:12px">Imported members are not sent any WhatsApp message, and no WhatsApp or photo consent is recorded. Amounts paid are saved as payments with receipts (method “Other”). Fees are the plan prices.</p>`,
+            <p class="note-box" style="margin-top:12px">Importing sends no WhatsApp message. Amounts paid are saved as payments with receipts (method “Other”). Fees are the plan prices.</p>`,
         footer: `<button class="button button-secondary" type="button" data-action="${job.unknown?.length ? "import-back-plans" : "import-back-columns"}">Back</button><button class="button button-primary" type="button" data-action="import-save" ${ready.length ? "" : "disabled"}>Save ${plural(ready.length, "member")}</button>`
     });
 }
@@ -321,8 +321,7 @@ function renderDone() {
         title: message,
         subtitle: escapeHTML(job.fileName),
         body: `<p role="status">${escapeHTML(details)}.</p>
-            ${skipped ? `<p class="helper-text">The ${plural(skipped, "skipped row")} ${skipped === 1 ? "is" : "are"} in a file you can download, with the reason for each. Fix them there and import that file.</p>` : ""}
-            <p class="helper-text">Ask members who want WhatsApp updates, and tick consent on their profile.</p>`,
+            ${skipped ? `<p class="helper-text">The ${plural(skipped, "skipped row")} ${skipped === 1 ? "is" : "are"} in a file you can download, with the reason for each. Fix them there and import that file.</p>` : ""}`,
         footer: `${skipped ? `<button class="button button-secondary" type="button" data-action="import-download-skipped">↓ Download skipped rows (CSV)</button>` : ""}<button class="button button-primary" type="button" data-action="close-modal">Done</button>`
     });
 }

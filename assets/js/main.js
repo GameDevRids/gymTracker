@@ -54,7 +54,7 @@ import { handleCheckinSettingsAction, loadCheckinSettings, saveAttendanceSetting
 import { editPhotoField, handlePhotoAction, hydratePhotos, loadProfilePhoto, mountEditPhoto, mountFormPhoto, photoFormField, saveFormPhoto } from "./modules/memberPhotos.js";
 import { usesMemberQr } from "./modules/checkinMethod.js";
 import { handleWelcomeAction, handleWelcomeTemplateEvent, handleWelcomeTemplateSubmit, prepareWelcomeCard } from "./modules/welcomeUi.js";
-import { PHONE_ERROR, PHONE_HELP, addMemberFieldsHtml, addedActions, consentStepHtml, formPayment, toggleAddQr, updateAddPayment } from "./modules/addMember.js";
+import { PHONE_ERROR, PHONE_HELP, addMemberFieldsHtml, addedActions, formPayment, toggleAddQr, updateAddPayment } from "./modules/addMember.js";
 import { expiryReminderTemplate, handleReminderTemplateAction, handleReminderTemplateEvent, handleReminderTemplateSubmit, loadReminderTemplates, recordExpiryReminder } from "./modules/expiryReminder.js";
 import { currentSummary, loadSummary } from "./modules/summary.js";
 import { forgetEmptyLocalData, handleLocalDataAction, localDataToMove, openLocalDataDialog } from "./modules/localData.js";
@@ -67,12 +67,12 @@ import { clearSessionHint, readSessionHint, saveLastSignIn, saveSessionHint, sav
 import { watchAuthCheck } from "./modules/authCheck.js";
 import { handleRenewSubmit, openRenewSheet } from "./modules/renewSheet.js";
 import { handleHoldAction, handleHoldSubmit, loadMemberHolds } from "./modules/holds.js";
-import { STATUS_LABELS } from "./memberStatus.js";
+import { STATUS_LABELS, whatsappStopped } from "./memberStatus.js";
 import { watchDialogAutofill } from "./components/autofill.js";
 import { gymArea, watchPageTitle } from "./layout.js";
 import { confirmWarnings, memberWarnings } from "./memberChecks.js";
 import { loadRenewalSettings, saveRenewalSettings, syncHoldFeeField } from "./modules/renewalSettingsUi.js";
-import { loadWhatsAppAuto, saveWhatsAppAuto } from "./modules/whatsappAutoUi.js";
+import { loadWhatsAppAuto, saveWhatsAppAuto, toggleWhatsAppAuto } from "./modules/whatsappAutoUi.js";
 import { dropFromLapsed, handleLapsedClick, lapsedCount, loadLapsed, reloadLapsed, renderLapsedBody, setLapsedList } from "./modules/lapsed.js";
 import { hideSetupChecklist, loadSetupPlans } from "./modules/setupChecklist.js";
 
@@ -805,7 +805,7 @@ function renderMemberFormBody(member, planStatus = "loading", plans = []) {
             <div class="field"><span class="field-label">Total billed fees</span><p class="readonly-value">${formatINR(member.totalFees || 0)}</p><span class="helper-text">Fees are saved with each plan assignment and cannot be edited here.</span></div>
             ${setField("emergencyContact", "Emergency contact", member.emergencyContact || "", "tel")}
             <p class="helper-text field full" id="member-assignment-error" role="alert" hidden></p>
-            <div class="field full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="whatsappOptIn" ${member.whatsappOptIn === true ? "checked" : ""}> Member agrees to receive WhatsApp updates</label><span class="helper-text">${member.whatsappOptIn && member.whatsappOptInAt ? `Consent recorded on ${escapeHTML(formatDate(member.whatsappOptInAt.slice(0, 10)))}. ` : ""}Only change this when the member asks. Every change is kept in their consent history, and reminders skip members without consent.</span></div>
+            <div class="field full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="doNotMessage" ${whatsappStopped(member) ? "checked" : ""}> Do not message on WhatsApp</label><span class="helper-text">Tick this when the member asks the gym to stop. Members who reply STOP are ticked for you. Every change is kept in their history.</span></div>
             <div class="field full"><label for="form-notes">Notes</label><textarea id="form-notes" name="notes" autocomplete="off">${escapeHTML(member.notes || "")}</textarea></div>
         </form>`;
 }
@@ -840,7 +840,7 @@ async function loadMemberFormPlans(form) {
 
 /**
  * The Add / Edit member form. fromEnquiry (Join now, modules/enquiriesPage.js): { enquiryId, name, phone,
- * whatsappOptIn, consentAt } fills in the new member; the enquiry is marked Joined only after they are saved.
+ * ... } fills in the new member; the enquiry is marked Joined only after they are saved.
  */
 function openMemberForm(memberId = "", fromEnquiry = null) {
     const member = memberId ? getMember(memberId) : null;
@@ -870,14 +870,6 @@ function fillFromEnquiry(form, enquiry) {
     form.dataset.enquiryId = enquiry.enquiryId;
     form.elements.name.value = enquiry.name || "";
     form.elements.phone.value = enquiry.phone || "";
-    // The visitor agreed on the staff phone when they enquired: that consent comes with them.
-    if (enquiry.whatsappOptIn) {
-        form.dataset.enquiryConsent = "true";
-        const note = document.createElement("span");
-        note.className = "helper-text";
-        note.textContent = `WhatsApp messages: agreed when they enquired${enquiry.consentAt ? `, on ${formatDate(String(enquiry.consentAt).slice(0, 10))}` : ""}. They won't be asked again.`;
-        form.elements.phone.closest(".field")?.append(note);
-    }
 }
 
 const EXPIRY_PLACEHOLDER = "Choose a plan to see the expiry date";
@@ -887,12 +879,13 @@ function fieldSkeleton(label) {
     return `<div class="skeleton-field" role="status"><span class="sr-only">${escapeHTML(label)}</span><span class="skeleton-block" aria-hidden="true"></span></div>`;
 }
 
-// Records consent through the consent endpoint (migration 009), after the member exists.
-async function recordFormConsent(memberId, optIn, source = "staff_form") {
+// "Do not message on WhatsApp" (Edit member), recorded through the consent endpoint so it lands in the
+// member's history. Ticked: consent off (a first stop is recorded, migration 029). Unticked: on again.
+async function recordFormConsent(memberId, stop, source = "staff_form") {
     const member = getMember(memberId);
-    if (!member || optIn === (member.whatsappOptIn === true)) return;
+    if (!member || stop === whatsappStopped(member)) return;
     try {
-        await setWhatsAppConsentOnApi(memberId, optIn, source);
+        await setWhatsAppConsentOnApi(memberId, !stop, source);
     } catch (error) {
         const failure = new Error(`Member saved, but WhatsApp consent was not recorded: ${String(error.message || "please try again").replace(/\.+$/, "")}. Press the button again to retry.`);
         failure.stage = "consent";
@@ -901,52 +894,10 @@ async function recordFormConsent(memberId, optIn, source = "staff_form") {
     if (currentView === "profile" && profileId === memberId) loadProfileConsent(memberId);
 }
 
-/**
- * The member's own WhatsApp consent, on the staff phone: "<Gym> may send you WhatsApp messages about
- * your membership. [I agree] [No thanks]". I agree is recorded with source member_desk (migration
- * 026); No thanks records nothing (new members start without consent). Resolves true when the
- * dialog is still open afterwards (false if staff closed it).
- */
-function askMemberConsent(memberId) {
-    const member = getMember(memberId);
-    return new Promise((resolve) => {
-        let settled = false;
-        const done = (open) => { if (!settled) { settled = true; resolve(open); } };
-        openModal(consentStepHtml({ gymName: state.gym.name, memberName: member?.name || "Member" }));
-        onModalClose(() => done(false));
-        const buttons = [...document.querySelectorAll("[data-member-consent]")];
-        buttons.forEach((button) => button.addEventListener("click", async () => {
-            if (button.dataset.memberConsent !== "yes") return done(true);
-            buttons.forEach((item) => { item.disabled = true; });
-            try {
-                await setWhatsAppConsentOnApi(memberId, true, "member_desk");
-                done(true);
-            } catch (error) {
-                buttons.forEach((item) => { item.disabled = false; });
-                const box = document.querySelector("#member-consent-error");
-                if (box) {
-                    box.textContent = `${String(error.message || "The answer could not be saved").replace(/\.+$/, "")}. Tap I agree again, or No thanks to continue without it.`;
-                    box.hidden = false;
-                }
-            }
-        }));
-    });
-}
-
-/**
- * After Add member saved the member, their plan and any payment: the consent step (skipped when they
- * agreed as an enquiry or already have consent), then "Member added" with Send welcome card and
- * Send receipt.
- */
+/** After Add member saved the member, their plan and any payment: "Member added" with Send welcome card and Send receipt. */
 async function finishAddMember(memberId, { paymentId = "", paid = 0, balance = 0 } = {}) {
     safePersist(null);
-    let member = getMember(memberId);
-    if (member && member.whatsappOptIn !== true) {
-        const stillOpen = await askMemberConsent(memberId);
-        safePersist(null);
-        if (!stillOpen) return toast("Member added.");
-    }
-    member = getMember(memberId);
+    const member = getMember(memberId);
     const canWelcome = Boolean(member) && !welcomeBlocker(member);
     if (canWelcome) prepareWelcomeCard(member);
     openModal({ title: "Member added", subtitle: `${escapeHTML(member?.name || "The member")} is saved with their plan.`, ...addedActions({ memberId, canWelcome, paymentId, paid, balance }) });
@@ -1351,7 +1302,7 @@ async function saveMember(form) {
         gender: String(values.get("gender") || ""),
         status: String(values.get("status") || current?.status || "active"),
         emergencyContact: String(values.get("emergencyContact") || "").trim(),
-        whatsappOptIn: values.has("whatsappOptIn"),
+        doNotMessage: values.has("doNotMessage"),
         notes: String(values.get("notes") || "").trim(),
         followUpStatus: current?.followUpStatus || "pending"
     };
@@ -1399,12 +1350,8 @@ async function saveMember(form) {
         if (stored) stored.totalFees = Number(createdAssignment.total_fees ?? totalFees);
     }
 
-    // Consent changes go through their own endpoint so the database records them in the history.
-    // Consent the visitor gave when they enquired (Join now) is recorded as such.
-    // Edit member: the consent box, recorded as staff. Add member: the member taps their own answer
-    // after saving (finishAddMember), unless they already agreed when they enquired.
-    if (!isNewMember) await recordFormConsent(saved.id, record.whatsappOptIn, "staff_form");
-    else if (form.dataset.enquiryConsent === "true") await recordFormConsent(saved.id, true, "enquiry");
+    // Edit member only: Add member asks nothing about WhatsApp (the gym switch in Settings covers it).
+    if (!isNewMember) await recordFormConsent(saved.id, record.doNotMessage, "staff_form");
     if (isNewMember) await saveFormPhoto(form, saved.id);
     if (isNewMember && form.dataset.enquiryId) await linkEnquiryToMember(form.dataset.enquiryId, saved.id, rerenderEnquiries);
 
@@ -2042,6 +1989,10 @@ async function signOut() {
 // Sign out from the screens before the app: new gym, Terms, and a gym scheduled for deletion.
 for (const button of document.querySelectorAll("[data-sign-out]")) button.addEventListener("click", signOut);
 document.addEventListener("change", (event) => {
+    if (event.target.name === "enabled" && event.target.form?.id === "whatsapp-auto-form") {
+        toggleWhatsAppAuto(event.target, () => { if (currentView === "settings") render(); });
+        return;
+    }
     const target = event.target;
     if (target.closest("#modal-root") && handleImportChange(target)) return;
     if (handleWelcomeTemplateEvent(target)) return;

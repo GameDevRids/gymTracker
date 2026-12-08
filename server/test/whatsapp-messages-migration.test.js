@@ -42,17 +42,19 @@ test("a welcome is logged as sent over wa.me for a member who consented", async 
     assert.equal(rows[0].reminder_type, "welcome");
 });
 
-test("the database refuses to log a message for a member without consent", async () => {
+test("the database refuses to log a message for a member who stopped (never asked is allowed, migration 029)", async () => {
     const id = await addMember(gymA, "Dev Rao", "9876500102");
-    await assert.rejects(logWelcome(gymA, id), /not agreed to receive WhatsApp/);
+    await logWelcome(gymA, id);
+    await db.query("SELECT * FROM public.gympulse_set_member_whatsapp_consent($1, $2, false, 'member_reply_stop', NULL)", [gymA, id]);
+    await assert.rejects(logWelcome(gymA, id), /asked not to get WhatsApp/);
     const withdrawn = await addMember(gymA, "Aisha Khan", "9876500103", { consent: true });
     await db.query("SELECT * FROM public.gympulse_set_member_whatsapp_consent($1, $2, false, 'member_reply_stop', NULL)", [gymA, withdrawn]);
-    await assert.rejects(logWelcome(gymA, withdrawn), /not agreed to receive WhatsApp/);
+    await assert.rejects(logWelcome(gymA, withdrawn), /asked not to get WhatsApp/);
 });
 
 test("a message cannot be logged under a different gym than the member's", async () => {
     const memberB = await addMember(gymB, "Gym B Member", "9876500104", { consent: true });
-    await assert.rejects(logWelcome(gymA, memberB), /not agreed|foreign key/);
+    await assert.rejects(logWelcome(gymA, memberB), /asked not|foreign key/);
 });
 
 test("gym A's owner reads only gym A's welcome log and templates, and cannot write either", async () => {

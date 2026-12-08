@@ -232,7 +232,7 @@ export async function getReceipt(paymentId, gymId, client = supabaseClient) {
 
     const { data: member, error: memberError } = await client
         .from("members")
-        .select("id,full_name,member_code,phone,whatsapp_opt_in")
+        .select("id,full_name,member_code,phone,whatsapp_opt_in,whatsapp_opt_out_at")
         .eq("id", payment.member_id)
         .eq("gym_id", gymId)
         .maybeSingle();

@@ -9,6 +9,7 @@ import { state } from "../state.js";
 import { getLanguage } from "../i18n.js";
 import { welcomePhone } from "../welcomeMessage.js";
 import { buildLapsedMessage } from "../lapsedMessage.js";
+import { whatsappStopped } from "../memberStatus.js";
 import { renderSkeletonList } from "../components/skeleton.js";
 
 // One cache per list: { status: "idle" | "loading" | "ready" | "error", rows, message }.
@@ -85,7 +86,7 @@ function messageLink(row) {
 }
 
 function messageAction(row) {
-    if (row.member.whatsapp_opt_in !== true) return `<span class="helper-text reminder-blocked">No WhatsApp consent</span>`;
+    if (whatsappStopped(row.member)) return `<span class="helper-text reminder-blocked">Asked not to be messaged</span>`;
     const { phone, text } = messageLink(row);
     if (!phone) return `<span class="helper-text reminder-blocked">No valid mobile number</span>`;
     const sent = row.renewal_message_sent_at ? `<small class="helper-text">Sent ${escapeHTML(formatDate(String(row.renewal_message_sent_at).slice(0, 10)))}</small>` : "";

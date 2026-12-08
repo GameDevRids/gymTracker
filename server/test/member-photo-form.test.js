@@ -1,5 +1,5 @@
 // The photo row at the top of the edit-member form (assets/js/modules/memberPhotos.js):
-// Add when there is no photo, Change when there is, never Remove, and the member agrees first.
+// Add when there is no photo, Change when there is, never Remove, and no separate consent step.
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { FakeContainer, installPhotoDom } from "./helpers/fakeDom.js";
@@ -62,12 +62,11 @@ test("the row is left out for a member who is not saved yet", () => {
     assert.equal(editPhotoField({ id: memberId, name: "Riya Shah" }), "");
 });
 
-test("the member agrees before the first photo: Take photo shows the consent step, not the camera", async () => {
+test("no consent step before the first photo: Take photo opens the back camera from that tap", async () => {
     const field = mountField(setMember());
     await field.tap("camera");
-    assert.deepEqual(field.slot.buttonValues("photo"), ["agree", "cancel"]);
-    assert.deepEqual(dom.opened, [], "no picker opens before the member agrees");
-    assert.match(field.slot.elements.map((element) => element.textContent).join(" "), /kept only inside this gym/i);
+    assert.equal(field.slot.buttonValues("photo").includes("agree"), false);
+    assert.deepEqual(dom.opened, [{ accept: "image/*", capture: "environment" }]);
 });
 
 test("once the member has agreed, Take photo opens the back camera from that tap", async () => {

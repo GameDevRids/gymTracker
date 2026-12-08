@@ -13,7 +13,7 @@ process.env.WHATSAPP_VERIFY_TOKEN = "test-verify-token";
 process.env.CRON_SECRET = "test-cron-secret";
 process.env.LOG_LEVEL = "silent";
 
-const { createWhatsAppAuto, isStopReply, maskPhone, sendBlocker, validSignature, secretMatches, GYM_DAILY_CAP } = await import("../services/whatsappAutoService.js");
+const { createWhatsAppAuto, isStopReply, maskPhone, sendBlocker, validSignature, secretMatches, GYM_DAILY_CAP, saveAutoSettings } = await import("../services/whatsappAutoService.js");
 const { app } = await import("../server.js");
 
 const GYM = "00000000-0000-4000-8000-00000000a001";
@@ -53,7 +53,8 @@ function fakeStore({ gyms = [], members = [], statuses = {}, held = new Set() } 
             if (row && moves[status].includes(row.status)) Object.assign(row, { status, ...(status === "failed" ? { error_code: code } : {}) });
         },
         membersByPhone: async (phone) => members.filter((m) => m.phone === phone && !m.archived_at).map((m) => ({ id: m.id, gym_id: m.gym_id })),
-        optOut: async (gymId, id) => { members.find((m) => m.gym_id === gymId && m.id === id).whatsapp_opt_in = false; },
+        // Like gympulse_set_member_whatsapp_consent since 029: consent off and the stop recorded.
+        optOut: async (gymId, id) => { Object.assign(members.find((m) => m.gym_id === gymId && m.id === id), { whatsapp_opt_in: false, whatsapp_opt_out_at: NOW.toISOString() }); },
         statusesSince: async (gymId) => rows.filter((row) => row.gym_id === gymId).map((row) => row.status)
     };
 }
@@ -117,8 +118,8 @@ test("only plans ending in exactly 3 days, and only the first day after the end,
     assert.equal(calls.length, 0);
 });
 
-test("opted-out, archived, held and invalid-phone members, demo gyms and switched-off gyms get nothing", async () => {
-    const optedOut = member("out", { whatsapp_opt_in: false });
+test("stopped, archived, held and invalid-phone members, demo gyms and switched-off gyms get nothing", async () => {
+    const optedOut = member("out", { whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z" });
     const archived = member("arch", { archived_at: "2026-11-01T00:00:00Z" });
     const badPhone = member("bad", { phone: "12345" });
     const held = member("held");
@@ -147,7 +148,9 @@ test("opted-out, archived, held and invalid-phone members, demo gyms and switche
     assert.equal(store.rows.length, 0);
 
     const gym = { id: GYM, settings: ALL_ON };
-    assert.equal(sendBlocker({ gym, member: optedOut, kind: "renewal_due", env: LIVE_ENV }), "no_consent");
+    assert.equal(sendBlocker({ gym, member: optedOut, kind: "renewal_due", env: LIVE_ENV }), "stopped");
+    // Never asked (no recorded choice) is not stopped: with the gym switch on, they are messaged.
+    assert.equal(sendBlocker({ gym, member: member("new", { whatsapp_opt_in: false }), kind: "renewal_due", env: LIVE_ENV }), "");
     assert.equal(sendBlocker({ gym, member: archived, kind: "renewal_due", env: LIVE_ENV }), "archived");
     assert.equal(sendBlocker({ gym, member: held, kind: "renewal_due", onHold: true, env: LIVE_ENV }), "on_hold");
     assert.equal(sendBlocker({ gym, member: badPhone, kind: "renewal_due", env: LIVE_ENV }), "invalid_phone");
@@ -288,4 +291,58 @@ test("the daily run needs the cron secret: 401 with no details otherwise", async
     const allowed = await run({ "X-Cron-Secret": "test-cron-secret" });
     assert.notEqual(allowed.status, 401);
     assert.deepEqual(await allowed.json(), { status: "error" });
+});
+
+// ---------- Migration 029: the gym switch, and members messaged unless they stopped ----------
+
+test("switch on: members never asked are messaged (dry run), STOP keeps one off even after off/on; switch off: nobody", async () => {
+    const neverAsked = member("new", { whatsapp_opt_in: false, whatsapp_opt_out_at: null });
+    const willStop = member("stop", { whatsapp_opt_in: false, whatsapp_opt_out_at: null, phone: "9000000002" });
+    const gym = { id: GYM, name: "Iron Den", settings: { ...ALL_ON } };
+    const store = fakeStore({ gyms: [gym], members: [neverAsked, willStop], statuses: { [GYM]: [expiring(neverAsked, "n1"), expiring(willStop, "s1")] } });
+    const dry = () => createWhatsAppAuto({ store, fetchImpl: fakeFetch().fetchImpl, env: { WHATSAPP_DRY_RUN: "true" }, log: captureLog().log, now: () => NOW });
+    assert.equal((await dry().runDaily()).dry_run, 2);
+
+    await createWhatsAppAuto({ store, env: LIVE_ENV, log: captureLog().log, now: () => NOW }).handleWebhook({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { messages: [{ from: "919000000002", type: "text", text: { body: "STOP" } }] } }] }] });
+    gym.settings.whatsapp_auto_enabled = false;
+    assert.equal((await dry().runDaily()).dry_run || 0, 0, "switch off: no automatic messages");
+    gym.settings.whatsapp_auto_enabled = true;
+    assert.equal((await dry().runDaily()).dry_run, 1, "on again: the member who sent STOP stays off");
+    assert.equal(sendBlocker({ gym, member: willStop, kind: "renewal_due", env: LIVE_ENV }), "stopped");
+});
+
+/** A Supabase client stand-in for saveAutoSettings: records upserts and RPCs. */
+function settingsClient({ enabled = false, rpcError = null } = {}) {
+    const calls = [];
+    return {
+        calls,
+        from: () => ({
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_auto_enabled: enabled }, error: null }) }) }),
+            upsert: async (row) => { calls.push(["upsert", row]); return { error: null }; }
+        }),
+        rpc: async (name, args) => { calls.push(["rpc", name, args]); return { error: rpcError }; }
+    };
+}
+
+test("saving: turning on needs the owner's confirmation; the switch goes through the owner-checked function", async () => {
+    const values = { enabled: true, renewal_due: true, plan_ended: false, payment_received: true };
+    const unconfirmed = settingsClient();
+    await assert.rejects(saveAutoSettings(GYM, values, "owner-1", unconfirmed), (error) => error.status === 400 && /Confirm/.test(error.message));
+    assert.deepEqual(unconfirmed.calls, [], "nothing saved without the confirmation");
+
+    const confirmed = settingsClient();
+    await saveAutoSettings(GYM, { ...values, confirmed: true }, "owner-1", confirmed);
+    const [upsert, rpc] = confirmed.calls;
+    assert.equal("whatsapp_auto_enabled" in upsert[1], false, "the switch is never written directly");
+    assert.equal(upsert[1].whatsapp_auto_renewal_due, true);
+    assert.deepEqual(rpc, ["rpc", "gympulse_set_whatsapp_auto", { p_gym_id: GYM, p_user_id: "owner-1", p_enabled: true }]);
+
+    // Already on: saving the message kinds needs no new confirmation. Off is one tap.
+    await saveAutoSettings(GYM, values, "owner-1", settingsClient({ enabled: true }));
+    const off = settingsClient({ enabled: true });
+    await saveAutoSettings(GYM, { ...values, enabled: false }, "owner-1", off);
+    assert.equal(off.calls.at(-1)[2].p_enabled, false);
+
+    // The database refuses someone who is not the owner.
+    await assert.rejects(saveAutoSettings(GYM, { ...values, confirmed: true }, "staff-1", settingsClient({ rpcError: { code: "42501" } })), (error) => error.status === 403);
 });

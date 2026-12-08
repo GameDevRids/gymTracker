@@ -159,7 +159,7 @@ beforeEach(() => {
         requests.push({ url: String(url), method: options.method || "GET", body: options.body ? JSON.parse(options.body) : null });
         const rows = [
             { plan_name: "Monthly", ended_on: "2026-10-30", days_since_end: 18, member_status: "lapsed", member: { id: "00000000-0000-4000-8000-000000000001", full_name: "Aisha Khan", phone: "9876543212", whatsapp_opt_in: true } },
-            { plan_name: "Monthly", ended_on: "2026-10-25", days_since_end: 23, member_status: "lapsed", member: { id: "00000000-0000-4000-8000-000000000002", full_name: "Dev Rao", phone: "9876543211", whatsapp_opt_in: false } }
+            { plan_name: "Monthly", ended_on: "2026-10-25", days_since_end: 23, member_status: "lapsed", member: { id: "00000000-0000-4000-8000-000000000002", full_name: "Dev Rao", phone: "9876543211", whatsapp_opt_in: false, whatsapp_opt_out_at: "2026-11-01T10:00:00Z" } }
         ];
         const data = String(url).includes("/whatsapp-messages") ? { id: "w1" } : rows;
         return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ status: "success", data }) };
@@ -167,7 +167,7 @@ beforeEach(() => {
 });
 afterEach(() => dom.restore());
 
-test("only members who agreed get a renewal message button; the message has the end date and the gym's number", async () => {
+test("members who stopped WhatsApp get no renewal message button; the message has the end date and the gym's number", async () => {
     Object.assign(appState.gym, { name: "Power Gym", phone: "9822001122" });
     await lapsedPage.loadLapsed("lapsed");
     const html = lapsedPage.renderLapsedBody("lapsed");
@@ -177,7 +177,7 @@ test("only members who agreed get a renewal message button; the message has the 
     assert.match(text, /Hi Aisha/);
     assert.match(text, /ended on 30 Oct 2026/);
     assert.match(text, /98220 01122|9822001122/);
-    assert.equal((html.match(/No WhatsApp consent/g) || []).length, 1);
+    assert.equal((html.match(/Asked not to be messaged/g) || []).length, 1);
     assert.equal((html.match(/data-action="renew-member"/g) || []).length, 2, "Renew for both");
 });
 

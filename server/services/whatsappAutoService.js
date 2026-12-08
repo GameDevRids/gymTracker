@@ -14,6 +14,7 @@ import { supabaseClient } from "../config/database.js";
 import { logger } from "../config/logger.js";
 import { isDemoGym } from "./authService.js";
 import { indiaToday, memberStatuses, openHolds } from "./memberStatusService.js";
+import { whatsappStopped } from "../../assets/js/memberStatus.js";
 
 export const KINDS = ["renewal_due", "plan_ended", "payment_received"];
 export const GYM_DAILY_CAP = 150;
@@ -56,7 +57,8 @@ export function sendBlocker({ gym, member, kind, onHold = false, env = process.e
     if (settings[`whatsapp_auto_${kind}`] !== true) return "kind_off";
     if (!member?.id || member.archived_at) return "archived";
     if (onHold) return "on_hold";
-    if (member.whatsapp_opt_in !== true) return "no_consent";
+    // Everyone is messaged once the owner turned the gym switch on, except members who stopped (029).
+    if (whatsappStopped(member)) return "stopped";
     if (!validMobile(member.phone)) return "invalid_phone";
     return "";
 }
@@ -99,7 +101,7 @@ export function supabaseStore(client = supabaseClient) {
         if (!client) throw Object.assign(new Error("Supabase is not configured."), { status: 503 });
         return client;
     };
-    const settingsColumns = "gym_id,whatsapp_auto_enabled,whatsapp_auto_renewal_due,whatsapp_auto_plan_ended,whatsapp_auto_payment_received";
+    const settingsColumns = "gym_id,whatsapp_auto_enabled,whatsapp_auto_renewal_due,whatsapp_auto_plan_ended,whatsapp_auto_payment_received,whatsapp_auto_confirmed_at";
     const check = ({ data, error }) => {
         if (error) throw Object.assign(new Error("The WhatsApp message log could not be read or written."), { code: error.code, status: 500 });
         return data;
@@ -117,7 +119,7 @@ export function supabaseStore(client = supabaseClient) {
         },
         memberStatuses: (gymId, today) => memberStatuses(gymId, need(), today),
         async member(gymId, memberId) {
-            return check(await need().from("members").select("id,full_name,phone,whatsapp_opt_in,archived_at").eq("gym_id", gymId).eq("id", memberId).maybeSingle());
+            return check(await need().from("members").select("id,full_name,phone,whatsapp_opt_in,whatsapp_opt_out_at,archived_at").eq("gym_id", gymId).eq("id", memberId).maybeSingle());
         },
         async onHold(gymId, memberId, today) {
             return (await openHolds(gymId, need(), [memberId])).some((hold) => hold.starts_on <= today);
@@ -319,20 +321,33 @@ export async function getAutoSettings(gymId, role, { store = supabaseStore(), au
     const settings = gym?.settings || {};
     return {
         ...Object.fromEntries(Object.entries(SETTING_KEYS).map(([key, column]) => [key, settings[column] === true])),
+        confirmed_at: settings.whatsapp_auto_confirmed_at || null,
         can_edit: role === "owner",
         demo: isDemo(gym || { id: gymId }, env),
         last_7_days: await auto.lastSevenDays(gymId)
     };
 }
 
-/** Saves the four switches (booleans only), keeping the gym's other settings. */
+/**
+ * Saves the switches (booleans only), keeping the gym's other settings. The gym switch goes through
+ * gympulse_set_whatsapp_auto (migration 029), which checks the user owns the gym and records who
+ * turned it on and when; the three kinds are plain columns.
+ */
 export async function saveAutoSettings(gymId, values, userId, client = supabaseClient) {
     if (!client) throw Object.assign(new Error("Supabase is not configured."), { status: 503 });
-    const changes = Object.fromEntries(Object.entries(SETTING_KEYS).map(([key, column]) => [column, values[key] === true]));
-    const { error } = await client.from("gym_settings").upsert({ gym_id: gymId, ...changes, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: "gym_id" });
+    const { enabled: _enabled, ...kinds } = SETTING_KEYS;
+    const changes = Object.fromEntries(Object.entries(kinds).map(([key, column]) => [column, values[key] === true]));
+    // Turning reminders on needs the owner's confirmation that members agreed (the Settings dialog).
+    if (values.enabled === true && values.confirmed !== true) {
+        const { data } = await client.from("gym_settings").select("whatsapp_auto_enabled").eq("gym_id", gymId).maybeSingle();
+        if (data?.whatsapp_auto_enabled !== true) throw Object.assign(new Error("Confirm that your members agreed to WhatsApp reminders before turning them on."), { status: 400 });
+    }
+    let { error } = await client.from("gym_settings").upsert({ gym_id: gymId, ...changes, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: "gym_id" });
+    if (!error) ({ error } = await client.rpc("gympulse_set_whatsapp_auto", { p_gym_id: gymId, p_user_id: userId, p_enabled: values.enabled === true }));
+    if (error?.code === "42501") throw Object.assign(new Error("Only the gym owner can change automatic messages."), { status: 403 });
     if (error) {
-        const missing = ["PGRST204", "42703"].includes(error.code);
-        throw Object.assign(new Error(missing ? "Automatic messages need the latest database update (migration 027)." : "The message settings could not be saved."), { status: missing ? 503 : 500 });
+        const missing = ["PGRST204", "PGRST202", "42703", "42883"].includes(error.code);
+        throw Object.assign(new Error(missing ? "Automatic messages need the latest database update (migrations 027 and 029)." : "The message settings could not be saved."), { status: missing ? 503 : 500 });
     }
 }
 

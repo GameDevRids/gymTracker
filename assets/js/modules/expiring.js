@@ -3,6 +3,7 @@ import { t } from "../i18n.js";
 import { renderSkeletonList } from "../components/skeleton.js";
 import { emptyState } from "../components/tables.js";
 import { buildReminderMessage } from "../reminderMessage.js";
+import { whatsappStopped } from "../memberStatus.js";
 
 /** Identifies one reminder: renewing a membership changes its end date, so it starts unreminded. */
 export function reminderKey(membership) {
@@ -14,9 +15,9 @@ function remindablePhone(member) {
     return /^[6-9]\d{9}$/.test(phoneDigits) ? phoneDigits : "";
 }
 
-/** Reminders go only to members who consented and have a valid mobile number. */
+/** Reminders go to every member with a valid mobile number who has not stopped WhatsApp. */
 export function reminderBlocker(member) {
-    if (member?.whatsapp_opt_in !== true) return "no-consent";
+    if (whatsappStopped(member)) return "no-consent";
     return remindablePhone(member || {}) ? "" : "invalid-phone";
 }
 

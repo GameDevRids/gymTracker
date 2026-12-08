@@ -93,7 +93,7 @@ export async function memberStatuses(gymId, client = supabaseClient, today = ind
     await settleHolds(gymId, null, client);
     const [rules, members, memberships, holds] = await Promise.all([
         gymStatusRules(gymId, client),
-        readAll(() => client.from("members").select("id,full_name,member_code,phone,whatsapp_opt_in,status,created_at")
+        readAll(() => client.from("members").select("id,full_name,member_code,phone,whatsapp_opt_in,whatsapp_opt_out_at,status,created_at")
             .eq("gym_id", gymId).is("archived_at", null).order("id", { ascending: true })),
         readAll(() => client.from("member_memberships").select(membershipColumns)
             .eq("gym_id", gymId).order("id", { ascending: true })),

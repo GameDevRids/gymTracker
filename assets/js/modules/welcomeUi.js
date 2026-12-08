@@ -80,7 +80,7 @@ function sendFromClick(member, button, onLogged) {
 }
 
 function shareFromClick(member, button) {
-    if (welcomeBlocker(member) === "no-consent") return toast("This member has not agreed to receive WhatsApp updates.", "error");
+    if (welcomeBlocker(member) === "no-consent") return toast("This member asked not to get WhatsApp messages.", "error");
     const entry = prepareCard(member);
     const text = welcomeMessageFor(member, { membership: getCurrentMembership(member.id) });
     if (button) button.disabled = true;
@@ -183,7 +183,7 @@ export function renderWelcomeSection(member) {
     const blocker = welcomeBlocker(member);
     let content;
     if (blocker === "no-consent") {
-        content = `<p class="helper-text">Record WhatsApp consent before sending a welcome message.</p>`;
+        content = `<p class="helper-text">This member asked not to get WhatsApp messages.</p>`;
     } else if (blocker) {
         content = `<p class="helper-text">Add a valid Indian mobile number to send a welcome message.</p>`;
     } else {

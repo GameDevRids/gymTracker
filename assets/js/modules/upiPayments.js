@@ -10,7 +10,7 @@ import { openModal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
 import { displayName, escapeHTML, formatDate, formatINR, messageName } from "../utils.js";
 import { buildUpiLink, upiNote } from "../upi.js";
-import { graceUntil } from "../memberStatus.js";
+import { graceUntil, whatsappStopped } from "../memberStatus.js";
 import { welcomePhone } from "../welcomeMessage.js";
 import { CARD_COLORS, cardFontFamilies, cardFontsReady, drawQr, fitTextBlock, roundedRect, setFont, shareImageFile } from "./cardCanvas.js";
 
@@ -464,7 +464,7 @@ export async function prepareReceiptShare(paymentId) {
 function receiptBlocker(receipt) {
     if (isVoided(receipt.payment)) return "This payment was voided, so its receipt can't be sent.";
     if (!receipt.member) return "The member was not found.";
-    if (receipt.member.whatsapp_opt_in !== true) return "This member has not agreed to receive WhatsApp updates.";
+    if (whatsappStopped(receipt.member)) return "This member asked not to get WhatsApp messages.";
     if (!welcomePhone(receipt.member.phone)) return "This member does not have a valid Indian mobile number.";
     return "";
 }

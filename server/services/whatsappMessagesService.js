@@ -1,5 +1,6 @@
 import { supabaseClient } from "../config/database.js";
 import { MembersServiceError } from "./membersService.js";
+import { whatsappStopped } from "../../assets/js/memberStatus.js";
 
 const messageColumns = "id,gym_id,member_id,reminder_type,channel,status,language,sent_by,created_at";
 const templateColumns = "template_key,language,body,updated_at";
@@ -20,7 +21,7 @@ function databaseError(error) {
 async function findMember(memberId, gymId, client) {
     const { data, error } = await client
         .from("members")
-        .select("id,whatsapp_opt_in")
+        .select("id,whatsapp_opt_in,whatsapp_opt_out_at")
         .eq("id", memberId)
         .eq("gym_id", gymId)
         .is("archived_at", null)
@@ -46,14 +47,14 @@ export async function listMemberMessages(memberId, { reminderType } = {}, gymId,
 }
 
 /**
- * Logs a message sent to a member. Refused unless the member belongs to this gym and has
- * WhatsApp consent; the database trigger enforces the same rule.
+ * Logs a message sent to a member. Refused unless the member belongs to this gym and has not
+ * stopped WhatsApp (migration 029); the database trigger enforces the same rule.
  */
 export async function recordMemberMessage(memberId, { reminderType, channel = "wa_me", status = "sent", language = null, body = null, sentBy = null, membershipId = null }, gymId, client = supabaseClient) {
     requireContext(client, gymId);
     const member = await findMember(memberId, gymId, client);
-    if (member.whatsapp_opt_in !== true) {
-        throw new MembersServiceError(409, "This member has not agreed to receive WhatsApp messages.");
+    if (whatsappStopped(member)) {
+        throw new MembersServiceError(409, "This member has asked not to get WhatsApp messages.");
     }
     // An expiry reminder is tied to the membership and the end date it reminded about, read
     // here rather than taken from the browser, so renewing starts the member unreminded.
@@ -129,7 +130,7 @@ export async function importExpiryReminders(marks, sentBy, gymId, client = supab
     for (let index = 0; index < ids.length; index += 200) {
         const { data, error } = await client
             .from("member_memberships")
-            .select("id,member_id,end_date,members!member_memberships_member_id_fkey!inner(id,whatsapp_opt_in,archived_at)")
+            .select("id,member_id,end_date,members!member_memberships_member_id_fkey!inner(id,whatsapp_opt_in,whatsapp_opt_out_at,archived_at)")
             .eq("gym_id", gymId)
             .eq("members.gym_id", gymId)
             .in("id", ids.slice(index, index + 200));
@@ -144,7 +145,7 @@ export async function importExpiryReminders(marks, sentBy, gymId, client = supab
         const membership = byId.get(mark.membership_id);
         const key = `${mark.membership_id}:${mark.end_date}`;
         if (!membership || membership.end_date !== mark.end_date || seen.has(key) || already.has(mark.membership_id)
-            || membership.members?.whatsapp_opt_in !== true || membership.members?.archived_at) continue;
+            || whatsappStopped(membership.members) || membership.members?.archived_at) continue;
         seen.add(key);
         rows.push({
             gym_id: gymId,

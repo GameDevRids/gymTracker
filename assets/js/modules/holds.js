@@ -13,7 +13,7 @@ import { getLanguage } from "../i18n.js";
 import { welcomePhone } from "../welcomeMessage.js";
 import { buildHoldReturnMessage } from "../holdMessage.js";
 import { holdDates, holdLimitsText, holdReturnProblem, holdStartProblem, latestReturn } from "../holds.js";
-import { dayDiff, plusDays } from "../memberStatus.js";
+import { dayDiff, plusDays, whatsappStopped } from "../memberStatus.js";
 import { gymUpi, paymentLink, prepareReceiptShare, qrSvg } from "./upiPayments.js";
 import { loadMemberMembershipHistory, setMemberCurrentMembership } from "./memberMemberships.js";
 import { readUiPreferences, saveUiPreferences } from "../storage.js";
@@ -461,9 +461,9 @@ export async function openCancelHoldSheet(memberId, holdId, { onChanged = () => 
     }
 }
 
-/** The welcome back link: only for a member who agreed to WhatsApp messages, with the new end date in it. */
+/** The welcome back link: for a member who has not stopped WhatsApp, with the new end date in it. */
 function welcomeBackAction(member, result) {
-    if (member?.whatsappOptIn !== true) return `<p class="helper-text reminder-blocked">No WhatsApp consent</p>`;
+    if (whatsappStopped(member)) return `<p class="helper-text reminder-blocked">Asked not to be messaged</p>`;
     const phone = welcomePhone(member.phone);
     if (!phone) return `<p class="helper-text reminder-blocked">No valid mobile number</p>`;
     const membership = result.membership;

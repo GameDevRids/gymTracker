@@ -1,11 +1,16 @@
 // Settings › Messages: automatic WhatsApp messages from the shared Gymffeine number (migration 027).
 // One switch for the gym, one per message kind, and the last 7 days' counts. Every login sees it; only
-// the owner can change it. The one-tap WhatsApp buttons stay everywhere as the fallback.
+// the owner can change it. Turning the gym switch on asks the owner to confirm members agreed
+// (recorded with who and when, migration 029); turning it off is one tap. The one-tap WhatsApp
+// buttons work either way.
 import { apiClient } from "../api/apiClient.js";
 import { toast } from "../components/toast.js";
+import { closeModal, openModal } from "../components/modal.js";
 import { escapeHTML } from "../utils.js";
 
 export const whatsappAuto = { status: "idle", data: null, message: "" };
+
+export const AUTO_CONFIRM_TEXT = "I confirm my members have agreed to receive WhatsApp reminders from this gym, for example on our joining form. Members can stop them by replying STOP.";
 
 const KINDS = [
     ["renewal_due", "Renewal reminder", "3 days before a plan ends, if the member has not renewed"],
@@ -30,7 +35,7 @@ export async function loadWhatsAppAuto() {
 const toggle = (name, label, hint, checked) => `<label class="checkbox-line auto-toggle"><input type="checkbox" name="${name}" ${checked ? "checked" : ""}><span><strong>${escapeHTML(label)}</strong>${hint ? `<small class="helper-text">${escapeHTML(hint)}</small>` : ""}</span></label>`;
 
 export function renderWhatsAppAutoSettings() {
-    const head = `<h2>Automatic WhatsApp messages</h2><p class="helper-text">Members get messages from the Gymffeine number. Members who reply STOP are removed.</p>`;
+    const head = `<h2>Automatic WhatsApp reminders</h2><p class="helper-text">Members get messages from the Gymffeine number. Members who reply STOP are removed for good.</p>`;
     const data = whatsappAuto.data;
     if (whatsappAuto.status !== "ready" || !data) {
         const body = whatsappAuto.status === "error"
@@ -47,7 +52,7 @@ export function renderWhatsAppAutoSettings() {
     return `<section class="card settings-section" id="whatsapp-auto-settings">${head}${note}
         <form id="whatsapp-auto-form" class="form-grid" novalidate>
             <fieldset class="field full plain-fieldset" ${editable ? "" : "disabled"}>
-                ${toggle("enabled", "Send reminders automatically", "Off: use the WhatsApp buttons on Renewals, Payments and the member's profile.", data.enabled)}
+                ${toggle("enabled", "Automatic WhatsApp reminders", data.enabled && data.confirmed_at ? `On since ${new Date(data.confirmed_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}. The WhatsApp buttons still work.` : "Off: use the WhatsApp buttons on Renewals, Payments and the member's profile.", data.enabled)}
                 <div class="auto-kinds">${KINDS.map(([key, label, hint]) => toggle(key, label, hint, data[key])).join("")}</div>
             </fieldset>
             ${editable ? `<div class="field full"><span class="helper-text field-error" id="whatsapp-auto-form-error" role="alert" hidden></span><button class="button button-primary" type="submit">Save automatic messages</button></div>` : ""}
@@ -56,8 +61,35 @@ export function renderWhatsAppAutoSettings() {
     </section>`;
 }
 
+const formValues = (form) => Object.fromEntries(["enabled", ...KINDS.map(([key]) => key)].map((key) => [key, form.elements[key]?.checked === true]));
+
+/** The gym switch saves at once: off in one tap, on only after the owner confirms members agreed. */
+export function toggleWhatsAppAuto(input, onChange = () => {}) {
+    const send = async (extra, done) => {
+        try {
+            whatsappAuto.data = (await apiClient.put("/api/gym-settings/whatsapp-auto", { ...formValues(input.form), ...extra }))?.data || whatsappAuto.data;
+            toast(done);
+        } catch (problem) {
+            toast(problem.message || "The setting could not be saved.", "error");
+        }
+        onChange();
+    };
+    if (!input.checked) return send({ enabled: false }, "Automatic reminders are off.");
+    input.checked = false; // stays off until confirmed
+    openModal({
+        title: "Turn on automatic reminders?",
+        body: `<p class="confirm-copy">${escapeHTML(AUTO_CONFIRM_TEXT)}</p>`,
+        footer: `<button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button button-primary" type="button" data-auto-confirm>I confirm, turn on</button>`
+    });
+    document.querySelector("[data-auto-confirm]").addEventListener("click", (event) => {
+        event.currentTarget.disabled = true;
+        closeModal();
+        send({ enabled: true, confirmed: true }, "Automatic reminders are on.");
+    });
+}
+
 export async function saveWhatsAppAuto(form, onChange = () => {}) {
-    const body = Object.fromEntries(["enabled", ...KINDS.map(([key]) => key)].map((key) => [key, form.elements[key]?.checked === true]));
+    const body = formValues(form);
     const error = form.querySelector("#whatsapp-auto-form-error");
     if (error) error.hidden = true;
     const submit = form.querySelector('[type="submit"]');

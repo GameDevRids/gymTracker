@@ -1,8 +1,8 @@
 // Add member: one form for the desk, built to take about 30 seconds. Full name, phone, plan (with the
 // expiry under it), start date, fee (the plan's price, editable) and what was paid: "Paid in full",
 // "Part payment" or "Not yet", with the method and a UPI QR. Everything else is under "More details".
-// After saving, the member reads and taps their own WhatsApp consent on the staff phone ("I agree" /
-// "No thanks", source member_desk), then the desk can send the welcome card and the receipt.
+// After saving, the desk can send the welcome card and the receipt. Nothing is asked about WhatsApp:
+// automatic reminders are switched on once for the gym in Settings (migration 029).
 import { escapeHTML, formatINR, localISODate } from "../utils.js";
 import { money, rupees } from "../paymentRules.js";
 import { gymUpi, paymentLink, qrSvg } from "./upiPayments.js";
@@ -119,27 +119,13 @@ export function toggleAddQr(form, details) {
     updateAddPayment(form, details);
 }
 
-/** The words the member reads on the staff phone. */
-export function memberConsentQuestion(gymName) {
-    return `${gymName || "This gym"} may send you WhatsApp messages about your membership.`;
-}
-
-export function consentStepHtml({ gymName, memberName }) {
-    return {
-        title: "Hand the phone to the member",
-        subtitle: `${escapeHTML(memberName)}, please read and choose.`,
-        body: `<div class="consent-step"><p class="consent-question">${escapeHTML(memberConsentQuestion(gymName))}</p><p class="helper-text">You can ask the gym to stop at any time.</p><p class="helper-text field-error" id="member-consent-error" role="alert" hidden></p></div>`,
-        footer: `<button class="button button-secondary consent-answer" type="button" data-member-consent="no">No thanks</button><button class="button button-primary consent-answer" type="button" data-member-consent="yes">I agree</button>`
-    };
-}
-
 /**
- * After the member is added: what the desk can send next. Send welcome card needs WhatsApp consent
- * and a valid mobile; Send receipt needs a payment.
+ * After the member is added: what the desk can send next. Send welcome card needs a valid mobile;
+ * Send receipt needs a payment.
  */
 export function addedActions({ memberId, canWelcome, paymentId = "", paid = 0, balance = 0 }) {
     const lines = [paid > 0 ? `${formatINR(paid)} received${balance > 0 ? ` · ${formatINR(balance)} still due` : ""}.` : balance > 0 ? `${formatINR(balance)} is due.` : ""].filter(Boolean);
-    if (!canWelcome) lines.push("No WhatsApp consent, so no welcome message is sent.");
+    if (!canWelcome) lines.push("No valid mobile number, so no welcome card can be sent.");
     const buttons = [
         canWelcome ? `<button class="button button-secondary" type="button" data-action="welcome-share-card" data-id="${escapeHTML(memberId)}">Send welcome card</button>` : "",
         paymentId ? `<button class="button button-secondary" type="button" data-action="receipt" data-id="${escapeHTML(paymentId)}">Send receipt</button>` : ""

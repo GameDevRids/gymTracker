@@ -115,6 +115,8 @@ async function agreeToPhoto(memberId) {
 }
 
 async function uploadPhoto(memberId, blob) {
+    // No separate "I agree" step: staff saving the photo records photo consent (source desk) first.
+    if (!getMember(memberId)?.photoConsent) await agreeToPhoto(memberId);
     const response = await apiClient.request(`/api/members/${memberId}/photo`, { method: "PUT", body: blob, timeoutMs: 30000 });
     forgetPhoto(memberId);
     applyPhotoState(memberId, response?.data);
@@ -148,8 +150,7 @@ export async function loadProfilePhoto(memberId, onChange = () => {}) {
 // ---------- Adding a photo for an existing member (profile, check-in card) ----------
 
 /**
- * Opens the photo dialog. Members who have not agreed yet are asked first ("I agree", source
- * 'desk'); members who already agreed go straight to the camera.
+ * Opens the photo dialog straight to the camera; saving records photo consent (source 'desk') first.
  */
 export async function openPhotoDialog(memberId, { name = "", onDone = () => {}, onClose = () => {} } = {}) {
     openModal({ title: "Member photo", body: `<div class="empty-state" role="status">Loading…</div>`, footer: `<button class="button button-secondary" type="button" data-action="close-modal">Close</button>` });
@@ -162,10 +163,9 @@ export async function openPhotoDialog(memberId, { name = "", onDone = () => {}, 
         return;
     }
     const memberName = name || getMember(memberId)?.name || "this member";
-    const needsConsent = !photoState?.consent;
     openModal({
         title: photoState?.status === "none" ? "Add photo" : "Change photo",
-        subtitle: needsConsent ? `Ask ${escapeHTML(memberName)} to read this and tap "I agree" themselves.` : `For ${escapeHTML(memberName)}. Kept only inside this gym's app.`,
+        subtitle: `For ${escapeHTML(memberName)}. Kept only inside this gym's app.`,
         body: `<div id="photo-dialog-flow"></div>`
     });
     let flow = null;
@@ -174,9 +174,8 @@ export async function openPhotoDialog(memberId, { name = "", onDone = () => {}, 
         onClose();
     });
     flow = mountPhotoFlow(document.querySelector("#photo-dialog-flow"), {
-        needsConsent,
+        needsConsent: false,
         cancelLabel: "Cancel",
-        onConsent: () => agreeToPhoto(memberId),
         onPhoto: async (blob) => {
             await uploadPhoto(memberId, blob);
             toast("Photo saved.");
@@ -274,9 +273,7 @@ function editPhotoIdle(member) {
     const buttons = hasPhoto(member)
         ? `<button class="button button-secondary button-small" type="button" data-edit-photo="change">Change photo</button>`
         : `<button class="button button-secondary button-small" type="button" data-edit-photo="camera">Take photo</button><button class="button button-secondary button-small" type="button" data-edit-photo="gallery">Choose from gallery</button>`;
-    const note = member.photoConsent
-        ? "Kept only inside this app to confirm it's them at check-in. Saved as soon as you take it."
-        : "Kept only inside this app to confirm it's them at check-in. The member agrees first.";
+    const note = "Kept only inside this app to confirm it's them at check-in. Saved as soon as you take it.";
     return `${avatar}<span class="member-photo-actions"><span class="button-row">${buttons}</span><span class="helper-text">${note}</span></span>`;
 }
 
@@ -310,15 +307,12 @@ export function mountEditPhoto(form, onChange = () => {}) {
         const button = event.target.closest("[data-edit-photo]");
         if (!button) return;
         const source = button.dataset.editPhoto;
-        const needsConsent = !getMember(memberId)?.photoConsent;
         flow?.destroy();
         flow = mountPhotoFlow(slot, {
-            needsConsent,
+            needsConsent: false,
             cancelLabel: "Cancel",
-            // "Take photo" and "Choose from gallery" already said which one, so open it straight
-            // from this tap. After the consent step the member picks again, which phones require.
-            startWith: needsConsent || source === "change" ? "" : source,
-            onConsent: () => agreeToPhoto(memberId),
+            // "Take photo" and "Choose from gallery" already said which one, so open it straight from this tap.
+            startWith: source === "change" ? "" : source,
             onPhoto: async (blob) => {
                 await uploadPhoto(memberId, blob);
                 flow?.destroy();
@@ -334,16 +328,16 @@ export function mountEditPhoto(form, onChange = () => {}) {
 
 // ---------- Add-member forms: an optional photo step ----------
 
-// form -> { blob, previewUrl, agreed }. Held in memory only until the member is saved.
+// form -> { blob, previewUrl }. Held in memory only until the member is saved.
 const formPhotos = new WeakMap();
 
 export function photoFormField(prefix) {
     if (!photosAvailable()) return "";
-    return `<div class="field full photo-field" id="${prefix}-photo-field"><span class="field-label">Photo (optional)</span><div data-photo-slot><button class="button button-secondary button-small" type="button" data-form-photo="start">Add photo</button><span class="helper-text">Kept only inside this app to confirm it's them at check-in. The member agrees first.</span></div></div>`;
+    return `<div class="field full photo-field" id="${prefix}-photo-field"><span class="field-label">Photo (optional)</span><div data-photo-slot><button class="button button-secondary button-small" type="button" data-form-photo="start">Add photo</button><span class="helper-text">Kept only inside this app to confirm it's them at check-in.</span></div></div>`;
 }
 
 function showFormPhotoIdle(slot) {
-    slot.innerHTML = `<button class="button button-secondary button-small" type="button" data-form-photo="start">Add photo</button><span class="helper-text">Kept only inside this app to confirm it's them at check-in. The member agrees first.</span>`;
+    slot.innerHTML = `<button class="button button-secondary button-small" type="button" data-form-photo="start">Add photo</button><span class="helper-text">Kept only inside this app to confirm it's them at check-in.</span>`;
 }
 
 function showFormPhotoPreview(slot, url) {
@@ -367,17 +361,14 @@ export function mountFormPhoto(form) {
             return;
         }
         if (button.dataset.formPhoto !== "start") return;
-        const agreed = formPhotos.get(form)?.agreed === true;
         flow?.destroy();
         flow = mountPhotoFlow(slot, {
-            needsConsent: !agreed,
-            // Recorded on the server as soon as the member exists (it does not exist yet).
-            onConsent: () => { formPhotos.set(form, { ...(formPhotos.get(form) || {}), agreed: true, agreedAt: new Date().toISOString() }); },
+            needsConsent: false,
             onPhoto: (blob) => {
                 const previous = formPhotos.get(form);
                 if (previous?.previewUrl) URL.revokeObjectURL(previous.previewUrl);
                 const previewUrl = URL.createObjectURL(blob);
-                formPhotos.set(form, { ...previous, agreed: true, blob, previewUrl });
+                formPhotos.set(form, { ...previous, blob, previewUrl });
                 flow?.destroy();
                 showFormPhotoPreview(slot, previewUrl);
             },
@@ -397,15 +388,14 @@ export function mountFormPhoto(form) {
 }
 
 /**
- * After the new member is saved: records the member's "I agree", then uploads the photo.
+ * After the new member is saved: uploads the photo (uploadPhoto records photo consent first).
  * A failure never undoes the member; staff are told to add the photo from the profile.
  */
 export async function saveFormPhoto(form, memberId) {
     const pending = formPhotos.get(form);
-    if (!pending?.blob || !pending.agreed) return;
+    if (!pending?.blob) return;
     formPhotos.delete(form);
     try {
-        await agreeToPhoto(memberId);
         await uploadPhoto(memberId, pending.blob);
     } catch (error) {
         toast(`Member saved, but the photo was not: ${String(error.message || "please try again").replace(/\.+$/, "")}. Add it from the member's profile.`, "error");

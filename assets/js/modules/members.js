@@ -9,7 +9,7 @@ import { renderLinkedPhones, renderMemberVisits } from "./attendance.js";
 import { usesMemberQr } from "./checkinMethod.js";
 import { avatarHtml, profilePhotoHtml, renderPhotoSection } from "./memberPhotos.js";
 import { canImportMembers } from "./memberImportUi.js";
-import { STATUS_LABELS } from "../memberStatus.js";
+import { STATUS_LABELS, whatsappStopped } from "../memberStatus.js";
 import { holdNote, renderHoldSection } from "./holds.js";
 
 const STATUS_FILTERS = [["active", "Active"], ["expiring", "Expiring"], ["in_grace", "In grace"], ["lapsed", "Lapsed"], ["old", "Old members"], ["upcoming", "Upcoming"], ["on_hold", "On hold"], ["none", "No plan"], ["blocked", "Blocked"]];
@@ -207,20 +207,20 @@ function consentDate(value) {
     return value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
 }
 
-/** Current WhatsApp consent plus its full history, newest first. */
+/** WhatsApp: messages on, or stopped (STOP reply or "Do not message"), plus the full history, newest first. */
 export function renderConsentSection(member) {
-    const current = member.whatsappOptIn
-        ? `<span class="status status-active">Opted in</span><small>since ${escapeHTML(consentDate(member.whatsappOptInAt))}</small>`
-        : `<span class="status status-inactive">No consent</span>${member.whatsappOptOutAt ? `<small>withdrawn ${escapeHTML(consentDate(member.whatsappOptOutAt))}</small>` : ""}`;
+    const current = whatsappStopped(member)
+        ? `<span class="status status-inactive">Stopped</span><small>since ${escapeHTML(consentDate(member.whatsappOptOutAt))}</small>`
+        : `<span class="status status-active">Messages on</span>`;
     const history = consentHistory[member.id];
     // The history also holds photo consent (shown in the Photo section); only WhatsApp here.
     const events = (history?.events || []).filter((event) => (event.channel || "whatsapp") === "whatsapp");
     let list;
     if (!history || history.status === "loading") list = `<div class="empty-state" role="status">Loading consent history…</div>`;
     else if (history.status === "error") list = `<div class="empty-state" role="alert"><p>${escapeHTML(history.message)}</p><button class="button button-secondary" data-action="retry-consent-history" data-id="${escapeHTML(member.id)}">Try again</button></div>`;
-    else if (!events.length) list = `<div class="empty-state">No consent recorded yet. Reminders are not sent without consent.</div>`;
+    else if (!events.length) list = `<div class="empty-state">Nothing recorded. Messages stop if the member replies STOP or you tick "Do not message" in Edit member.</div>`;
     else list = events.map((event) => `<div class="activity-row consent-event"><span class="activity-dot consent-${escapeHTML(event.action)}"></span><span><p><strong>${event.action === "granted" ? "Granted" : "Withdrawn"}</strong> · ${escapeHTML(CONSENT_SOURCES[event.source] || event.source)}</p><small>${escapeHTML(consentDate(event.created_at))}</small></span></div>`).join("");
-    return `<section class="card profile-section" id="member-consent"><div class="card-header"><div><h2>WhatsApp consent</h2><p class="consent-current">${current}</p></div></div><div class="activity-list">${list}</div></section>`;
+    return `<section class="card profile-section" id="member-consent"><div class="card-header"><div><h2>WhatsApp messages</h2><p class="consent-current">${current}</p></div></div><div class="activity-list">${list}</div></section>`;
 }
 
 function detail(label, value) {
