@@ -198,3 +198,20 @@ test("crawl: every internal link and file on every public page answers 200 with 
     }
     assert.ok(seen.size > 30);
 });
+test("cache: fonts and versioned files for a year, images for a week, other CSS and JS revalidated", async () => {
+    const cache = async (path) => (await fetch(`${baseUrl}${path}`)).headers.get("cache-control");
+    assert.equal(await cache("/home/assets/fonts/mukta-400-latin.woff2"), "public, max-age=31536000, immutable");
+    assert.equal(await cache("/home/assets/vendor/gsap-3.15.1.min.js"), "public, max-age=31536000, immutable");
+    assert.equal(await cache("/home/img/members-phone.webp"), "public, max-age=604800");
+    assert.equal(await cache("/home/share.jpg"), "public, max-age=604800");
+    assert.equal(await cache("/home/assets/page.css"), "public, max-age=0");
+    assert.equal(await cache("/home/assets/home.js"), "public, max-age=0");
+});
+test("no redirect chains: every old or alternate address lands on a 200 page in one hop", async () => {
+    for (const from of ["/home", "/home/", "/home/index.html", "/home/?utm_source=x", "/app/", "/?signin", "/?code=abc", ...slugs.map((slug) => `/${slug}/`)]) {
+        const first = await fetch(`${baseUrl}${from}`, { redirect: "manual" });
+        assert.ok([301, 302].includes(first.status), `${from}: ${first.status}`);
+        const second = await fetch(new URL(first.headers.get("location"), baseUrl), { redirect: "manual" });
+        assert.equal(second.status, 200, `${from} -> ${first.headers.get("location")} -> ${second.status}`);
+    }
+});

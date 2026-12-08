@@ -57,15 +57,19 @@ export function photoImageOrigin(value = process.env.SUPABASE_URL) {
 export const CANONICAL_ORIGIN = "https://gymffeine.in";
 // Old public addresses: pages move to gymffeine.in for good. The API and the entrance pages stay
 // (a 301 breaks a POST, and cron jobs, Meta's webhook and printed QR posters may use the old host).
-const MOVED_HOSTS = new Set(["gym-tracker-fawn-rho.vercel.app", "www.gymffeine.in"]);
+const MOVED_HOSTS = new Set(["gym-tracker-fawn-rho.vercel.app", "gym-pulse-fz99.onrender.com", "www.gymffeine.in"]);
 const STAYS_ON_HOST = /^\/(api|c)(\/|$)/;
+// The old homepage address goes straight to the new one: one redirect, not two.
+const OLD_HOMEPAGE = /^\/home(\/|\/index\.html)?$/;
 
 /** 301s old hosts to gymffeine.in; marks the API, entrance pages and any other host noindex. */
 export function canonicalHost(request, response, next) {
     const hostname = String(request.hostname || "").toLowerCase();
     const stays = STAYS_ON_HOST.test(request.path);
     if (MOVED_HOSTS.has(hostname) && !stays && (request.method === "GET" || request.method === "HEAD")) {
-        return response.redirect(301, CANONICAL_ORIGIN + request.originalUrl);
+        const at = request.originalUrl.indexOf("?");
+        const target = OLD_HOMEPAGE.test(request.path) ? `/${at === -1 ? "" : request.originalUrl.slice(at)}` : request.originalUrl;
+        return response.redirect(301, CANONICAL_ORIGIN + target);
     }
     // Vercel previews, Render, and the old hosts' API: reachable, never in search.
     if (stays || MOVED_HOSTS.has(hostname) || /\.(vercel\.app|onrender\.com)$/.test(hostname)) {
@@ -195,6 +199,15 @@ const notFound = (request, response) => {
     }
     return response.status(404).json({ error: "Not found." });
 };
+/**
+ * Caching for the public site's files under /home/. Fonts and files with a version in their name
+ * (gsap-3.15.1.min.js) never change under that name: a year. Images can be replaced under the same
+ * name (site/DEPLOY.md): a week. Unversioned CSS and JS keep the default: revalidated by ETag.
+ */
+export function siteCacheHeaders(response, file) {
+    if (/\.woff2$|-\d+\.\d+\.\d+(\.min)?\.(js|css)$/.test(file)) response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    else if (/\.(webp|avif|png|jpe?g|svg)$/.test(file)) response.setHeader("Cache-Control", "public, max-age=604800");
+}
 /** The app's single page: never in search. */
 const sendApp = (_request, response) => {
     response.setHeader("X-Robots-Tag", "noindex");
@@ -216,7 +229,7 @@ app.get("/", (request, response) => {
 app.get(["/home", "/home/index.html"], (request, response) => response.redirect(301, `/${queryOf(request)}`));
 // Its notes for whoever edits it (DEPLOY.md) and its 404 page are not served as pages here.
 app.use("/home", (request, response, next) => (/\.md$|^\/404\.html$/i.test(request.path) ? notFound(request, response) : next()));
-app.use("/home", express.static(siteDir, { index: false, redirect: false }));
+app.use("/home", express.static(siteDir, { index: false, redirect: false, setHeaders: siteCacheHeaders }));
 app.get("/robots.txt", (_request, response) => response.sendFile(path.join(projectDir, "robots.txt")));
 app.get("/sitemap.xml", (_request, response) => response.sendFile(path.join(projectDir, "sitemap.xml")));
 // The draft Privacy Policy and Terms of Service, readable without signing in.

@@ -35,9 +35,13 @@ the homepage goes with it.
 
 The public address is fixed at `https://gymffeine.in`: `CANONICAL_ORIGIN` in `server/server.js`,
 the canonical link and sharing image in `index.html`, and the root `robots.txt` and `sitemap.xml`.
-The server permanently redirects `www.gymffeine.in` and the old `gym-tracker-fawn-rho.vercel.app`
+The server permanently redirects `www.gymffeine.in` and the old `gym-tracker-fawn-rho.vercel.app` and `gym-pulse-fz99.onrender.com`
 pages there (not `/api` or `/c`), and marks other `*.vercel.app` / `*.onrender.com` hosts noindex.
 When you add a public page, add it to `sitemap.xml` with its `lastmod`.
+
+Caching under `/home/`: fonts and files with a version in their name (`gsap-3.15.1.min.js`) for a year,
+images for a week, other CSS and JS revalidated each time. When you update a vendored library, put its
+new version in the file name; when you replace an image, a week-old copy may still be shown.
 
 ## Updating screenshots
 

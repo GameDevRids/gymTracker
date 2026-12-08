@@ -1,7 +1,7 @@
 Third-party files in this folder, self-hosted (no CDN under the CSP).
 
-gsap.min.js, ScrollTrigger.min.js: GSAP 3.15.1, Standard 'No Charge' GSAP License, https://gsap.com/standard-license
-lenis.min.js: Lenis 1.3.30, MIT licence, text below.
+gsap-3.15.1.min.js, ScrollTrigger-3.15.1.min.js: GSAP 3.15.1, Standard 'No Charge' GSAP License, https://gsap.com/standard-license
+lenis-1.3.30.min.js: Lenis 1.3.30, MIT licence, text below.
 
 The MIT License
 

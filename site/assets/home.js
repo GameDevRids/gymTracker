@@ -114,8 +114,8 @@ function walkthrough() {
 async function desktopOnly() {
     // shortcut: decided once at load; a window resized across 1024px keeps what it started with until reload
     if (!desktop.matches || reduced.matches) return;
-    await Promise.all([load('vendor/lenis.min.js'), load('vendor/gsap.min.js')]);
-    await load('vendor/ScrollTrigger.min.js');
+    await Promise.all([load('vendor/lenis-1.3.30.min.js'), load('vendor/gsap-3.15.1.min.js')]);
+    await load('vendor/ScrollTrigger-3.15.1.min.js');
     const { gsap, ScrollTrigger, Lenis } = window;
     gsap.registerPlugin(ScrollTrigger);
     // anchors stay native (no Lenis anchors): the jump, the address and the focus move as the browser does them

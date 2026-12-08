@@ -172,7 +172,12 @@ function onHost(hostname, path, method = "GET") {
 test("canonical host: old addresses 301 to gymffeine.in except the API and entrance pages; other hosts are noindex", () => {
     assert.deepEqual(onHost("gym-tracker-fawn-rho.vercel.app", "/").redirect, [301, "https://gymffeine.in/"]);
     assert.deepEqual(onHost("gym-tracker-fawn-rho.vercel.app", "/app?signin").redirect, [301, "https://gymffeine.in/app?signin"]);
-    assert.deepEqual(onHost("www.gymffeine.in", "/home/").redirect, [301, "https://gymffeine.in/home/"]);
+    // The old homepage goes straight to the new one, in one redirect.
+    assert.deepEqual(onHost("www.gymffeine.in", "/home/").redirect, [301, "https://gymffeine.in/"]);
+    assert.deepEqual(onHost("gym-tracker-fawn-rho.vercel.app", "/home?utm_source=x").redirect, [301, "https://gymffeine.in/?utm_source=x"]);
+    assert.deepEqual(onHost("gym-pulse-fz99.onrender.com", "/home/index.html").redirect, [301, "https://gymffeine.in/"]);
+    assert.deepEqual(onHost("gym-pulse-fz99.onrender.com", "/pricing").redirect, [301, "https://gymffeine.in/pricing"]);
+    assert.deepEqual(onHost("gym-tracker-fawn-rho.vercel.app", "/home/img/members-phone.webp").redirect, [301, "https://gymffeine.in/home/img/members-phone.webp"], "files keep their path");
     assert.deepEqual(onHost("WWW.GYMFFEINE.IN", "/").redirect, [301, "https://gymffeine.in/"]);
     for (const path of ["/api/auth/login", "/api/whatsapp/webhook", "/c/abc", "/c"]) {
         const stays = onHost("gym-tracker-fawn-rho.vercel.app", path);
@@ -182,7 +187,8 @@ test("canonical host: old addresses 301 to gymffeine.in except the API and entra
     }
     assert.equal(onHost("gym-tracker-fawn-rho.vercel.app", "/", "POST").redirect, null, "never a 301 on a POST");
     assert.equal(onHost("gym-tracker-git-seo-x.vercel.app", "/").headers["X-Robots-Tag"], "noindex", "previews");
-    assert.equal(onHost("gym-pulse-fz99.onrender.com", "/").headers["X-Robots-Tag"], "noindex", "Render");
+    assert.equal(onHost("gym-pulse-fz99.onrender.com", "/api/members").headers["X-Robots-Tag"], "noindex", "Render's API stays, unindexed");
+    assert.equal(onHost("other-app.onrender.com", "/").headers["X-Robots-Tag"], "noindex", "any other Render host");
     const canonical = onHost("gymffeine.in", "/");
     assert.equal(canonical.redirect, null);
     assert.deepEqual(canonical.headers, {});
